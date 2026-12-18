@@ -1,0 +1,96 @@
+@import "tailwindcss";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/noto-sans-devanagari";
+@import "@fontsource-variable/noto-sans-gurmukhi";
+@import "./app.css";
+@import "./weather.css";
+@import "./catalog.css";
+@import "./editorial.css";
+
+@theme {
+  --font-sans: "DM Sans Variable", "Noto Sans Devanagari Variable", "Noto Sans Gurmukhi Variable", sans-serif;
+  --radius-control: 0.75rem;
+  --radius-panel: 1.5rem;
+  --text-heading: clamp(2rem, 4vw, 3.25rem);
+  --text-heading--line-height: 1.15;
+  --text-reading: 1.125rem;
+  --text-reading--line-height: 1.6;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+  --color-selected: var(--selected);
+  --color-divider: var(--divider);
+  --color-outline: var(--outline);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-caution: var(--caution);
+  --color-caution-bg: var(--caution-bg);
+}
+
+:root {
+  color-scheme: light;
+  --page: #e5eeda;
+  --surface: #fdfff9;
+  --ink: #1b321d;
+  --muted: #4b6047;
+  --action: #31652e;
+  --on-action: #fff;
+  --selected: #d6eac6;
+  --divider: #ceddc5;
+  --outline: #75876d;
+  --danger: #ab3023;
+  --danger-bg: #ffe6df;
+  --caution: #83500a;
+  --caution-bg: #fff0cf;
+}
+
+@custom-variant night {
+  &:root[data-theme="dark"] { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &:root:not([data-theme]) { @slot; }
+  }
+}
+
+:root {
+  @variant night {
+    color-scheme: dark;
+    --page: #101c13;
+    --surface: #1b2a1e;
+    --ink: #f0f6e9;
+    --muted: #b7c9af;
+    --action: #a9dc87;
+    --on-action: #132610;
+    --selected: #2d482a;
+    --divider: #354937;
+    --outline: #849c7e;
+    --danger: #ffaca0;
+    --danger-bg: #502823;
+    --caution: #ffd482;
+    --caution-bg: #49371d;
+  }
+}
+
+@layer base {
+  body { @apply bg-page text-ink antialiased; }
+  button:enabled, select:enabled { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible {
+    outline: 3px solid var(--action);
+    outline-offset: 3px;
+  }
+  :is(h1, h2, h3):lang(en) { letter-spacing: -0.035em; }
+  :is(:lang(hi), :lang(mr), :lang(pa)) { line-height: 1.6; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

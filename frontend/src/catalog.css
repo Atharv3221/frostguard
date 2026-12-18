@@ -1,0 +1,110 @@
+.crop-picker {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.chosen-crop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--selected);
+}
+.chosen-crop .crop-art { width: 42px; height: 42px; }
+.chosen-crop button { margin-left: auto; }
+.crop-picker .text-link {
+  justify-content: flex-start;
+  width: fit-content;
+  text-align: left;
+}
+.crop-search,
+.crop-group {
+  display: grid;
+  gap: 8px;
+  font-weight: 650;
+}
+.crop-search > div {
+  position: relative;
+}
+.crop-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.crop-search input {
+  min-height: 48px;
+  width: 100%;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: var(--surface);
+}
+.crop-search input[type='search'] {
+  padding-left: 42px;
+}
+.crop-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.crop-options button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-height: 80px;
+  gap: 4px;
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  padding: 8px 4px;
+  font-size: 14px;
+}
+.crop-options button[aria-pressed='true'] {
+  border-color: var(--action);
+  background: var(--selected);
+  color: var(--action);
+}
+.crop-options .crop-art {
+  width: 42px;
+  height: 42px;
+}
+.crop-group h3 {
+  font-size: 16px;
+  margin-top: 6px;
+}
+.chart-controls {
+  margin: 16px 0 12px;
+}
+.chart-controls button {
+  font-size: 14px;
+  padding-inline: 12px;
+}
+.chart-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+.chart-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 53px 0 30px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.plot button i {
+  pointer-events: none;
+}
+@media (max-width: 360px) {
+  .crop-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chart-axis {
+    font-size: 11px;
+  }
+}

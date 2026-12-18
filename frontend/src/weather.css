@@ -1,0 +1,270 @@
+.forecast-grid,
+.crop-list,
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  align-items: start;
+}
+.forecast-grid {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+.weather-error,
+.source {
+  margin-bottom: 18px;
+}
+.weather-error,
+.place-control,
+.crop-toolbar,
+.stage-summary,
+.reading,
+.alert-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.weather-error {
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--caution-bg);
+  color: var(--caution);
+}
+.weather-error span {
+  flex: 1;
+  min-width: 160px;
+}
+.source a {
+  text-decoration: underline;
+}
+.periods {
+  display: grid;
+  grid-template-columns: 7fr 3fr;
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.periods span:last-child {
+  color: var(--action);
+  text-align: center;
+}
+.plot {
+  position: relative;
+  height: 156px;
+  margin: 10px 0 32px;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  background: linear-gradient(to right, var(--page) 70%, var(--selected) 70%);
+  border-radius: 8px;
+}
+.plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.plot button {
+  position: relative;
+  height: 100%;
+  color: var(--ink);
+}
+.plot button:hover,
+.plot button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--action) 12%, transparent);
+}
+.plot i {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 11px;
+  height: 11px;
+  background: var(--action);
+  border: 2px solid var(--surface);
+}
+.plot button[aria-pressed='true'] i {
+  width: 18px;
+  height: 18px;
+}
+.plot button span {
+  position: absolute;
+  bottom: -26px;
+  inset-inline: 0;
+  font-size: 13px;
+}
+.guide {
+  font-size: 14px;
+  color: var(--caution);
+}
+.reading {
+  margin-top: 14px;
+  border-top: 1px solid var(--divider);
+  padding-top: 14px;
+}
+.reading strong {
+  font-size: 26px;
+}
+.reading svg {
+  display: inline;
+}
+.night-list button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  text-align: left;
+  padding: 10px;
+  border-radius: 10px;
+  border-bottom: 1px solid var(--divider);
+}
+.night-list button[aria-pressed='true'] {
+  background: var(--page);
+}
+.night-list button > b {
+  justify-self: end;
+}
+.night-list button > span:nth-child(3) {
+  grid-column: 1/-1;
+  justify-self: start;
+}
+.night-list small {
+  grid-column: 1/-1;
+}
+.night-list h2,
+.alert-list h2 {
+  margin-bottom: 10px;
+}
+.night-list > div + div {
+  margin-top: 24px;
+}
+.crop-toolbar {
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+.place-control span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.crop-record .line {
+  justify-content: start;
+}
+.crop-record .line > div {
+  flex: 1;
+}
+.stage-summary {
+  justify-content: space-between;
+  margin: 18px 0 12px;
+}
+.stage-summary .sensitive {
+  color: var(--caution);
+}
+.season {
+  height: 9px;
+  background: var(--divider);
+  border-radius: 9px;
+  position: relative;
+  margin-bottom: 10px;
+}
+.season span {
+  position: absolute;
+  height: 100%;
+  background: var(--caution-bg);
+  border: 1px solid var(--caution);
+  border-radius: 8px;
+}
+.season i {
+  position: absolute;
+  height: 15px;
+  top: -3px;
+  width: 4px;
+  background: var(--action);
+  border-radius: 4px;
+}
+.editor {
+  max-width: min(560px, calc(100vw - 28px));
+  width: 100%;
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 24px;
+}
+.editor[open],
+.editor form {
+  display: grid;
+  gap: 13px;
+}
+.editor .line button {
+  width: 44px;
+}
+.alert-row {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.alert-row h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.alert-row div {
+  flex: 1;
+  min-width: 100px;
+}
+.alert-row:hover {
+  color: var(--action);
+}
+@media (max-width: 900px) {
+  .forecast-grid,
+  .crop-list,
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 500px) {
+  .plot button span {
+    font-size: 11px;
+  }
+  .reading {
+    gap: 8px;
+  }
+  .crop-record .line > div {
+    min-width: 100px;
+  }
+}
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.catalog-grid article {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--divider);
+  padding: 16px;
+  border-radius: 16px;
+}
+.catalog-grid p {
+  font-size: 14px;
+}
+.crop-catalog {
+  border-top: 1px solid var(--divider);
+}
+.crop-filters,
+.crop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.crop-filters {
+  margin-bottom: 18px;
+}
+.crop-record .line > .crop-actions {
+  flex: 0 0 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+.crop-record .line .crop-edit:has(svg:only-child) {
+  color: var(--action);
+}
