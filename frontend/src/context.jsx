@@ -47,13 +47,51 @@ function write(key, value) {
   }
 }
 
+// The demo account is shared and read-only on the server, so the demo farm
+// (location and crops) is kept only on this device.
+const demoKey = 'demo.farm'
+const localId = () => 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+const newDemoFarm = () => ({
+  place: null,
+  plantings: demoFarm().plantings.map((p) => ({ ...p, id: localId(), place: null })),
+})
+function readDemoFarm() {
+  const saved = read(demoKey)
+  if (Array.isArray(saved?.plantings)) {
+    return saved
+  }
+  const fresh = newDemoFarm()
+  write(demoKey, fresh)
+  return fresh
+}
+
+// A demo crop's live frost evaluation, in the shape of a notification from the server.
+function demoNotification(planting, evaluation, readIds) {
+  const id = 'demo-' + planting.id + '-' + evaluation.tonight.date
+  return {
+    id,
+    cropId: planting.id,
+    cropName: evaluation.name,
+    message: evaluation.message,
+    suggestion: evaluation.suggestions.join('\n'),
+    audioKey: null,
+    read: readIds.includes(id),
+    // 18:00 in India on the evening of the night, so it stays the same all day
+    createdAt: evaluation.tonight.date + 'T12:30:00Z',
+  }
+}
+
 // The account comes from the backend: user, location (preferences) and crops.
 // A copy is kept on the device so the farm still opens offline.
 async function fetchAccount() {
-  const [user, preferences, crops] = await Promise.all([api.me(), api.preferences(), api.crops()])
+  const user = await api.me()
+  if (user.email === demoEmail) {
+    return { user, demo: true, language: null, ...readDemoFarm() }
+  }
+  const [preferences, crops] = await Promise.all([api.preferences(), api.crops()])
   return {
     user,
-    demo: user.email === demoEmail,
+    demo: false,
     language: preferences.language?.toLowerCase(),
     place: toPlace(preferences),
     plantings: crops.map(toPlanting),
@@ -98,6 +136,9 @@ export function FarmProvider({ children }) {
     accountRef.current = next
     setAccount(next)
     write('session', { ...next, offline: false })
+    if (next.demo) {
+      save(demoKey, { place: next.place, plantings: next.plantings })
+    }
   }
   function open(next, { offline = false, useServerLanguage = false } = {}) {
     const stored = read('device.' + next.user.userId) || {}
@@ -169,6 +210,9 @@ export function FarmProvider({ children }) {
       return
     }
     const started = notificationChanges.current
+    if (accountRef.current?.demo) {
+      return refreshDemoNotifications(started)
+    }
     try {
       const [list, count] = await Promise.all([api.notifications(), api.unreadCount()])
       if (started === notificationChanges.current) {
@@ -177,6 +221,27 @@ export function FarmProvider({ children }) {
       }
     } catch {
       /* Keep the alerts already shown. */
+    }
+  }
+  // The demo farm gets no alerts from the daily job, so each crop is evaluated live.
+  async function refreshDemoNotifications(started) {
+    const { plantings, place } = accountRef.current
+    const readIds = deviceRef.current.demoRead || []
+    const results = await Promise.allSettled(
+      plantings.map((p) => api.evaluateCrop(cropBody(p, p.place || place))),
+    )
+    if (started !== notificationChanges.current || !accountRef.current?.demo) {
+      return
+    }
+    const list = []
+    results.forEach((result, i) => {
+      if (result.status === 'fulfilled' && result.value.alert && result.value.tonight) {
+        list.push(demoNotification(plantings[i], result.value, readIds))
+      }
+    })
+    if (list.length || results.every((r) => r.status === 'fulfilled')) {
+      setNotifications(list)
+      setUnread(list.filter((n) => !n.read).length)
     }
   }
   useEffect(() => {
@@ -248,15 +313,7 @@ export function FarmProvider({ children }) {
     try {
       const { token } = await api.demo()
       setToken(token)
-      let next = await fetchAccount()
-      // Give a new or emptied demo farm its sample plantings.
-      if (!next.plantings.length) {
-        for (const planting of demoFarm().plantings) {
-          await api.addCrop(cropBody(planting, next.place))
-        }
-        next = { ...next, plantings: (await api.crops()).map(toPlanting) }
-      }
-      open(next)
+      open(await fetchAccount())
       navigate('/home', { replace: true })
     } catch {
       setToken(null)
@@ -272,7 +329,7 @@ export function FarmProvider({ children }) {
     setLang(value)
     save('lang', value)
     const current = accountRef.current
-    if (!current) {
+    if (!current || current.demo) {
       return
     }
     api.savePreferences(preferencesBody(value, current.place)).then(
@@ -295,6 +352,12 @@ export function FarmProvider({ children }) {
 
   function addPlanting(planting, success) {
     return attempt(async () => {
+      if (accountRef.current.demo) {
+        const crop = { ...planting, id: localId(), place: accountRef.current.place }
+        update((a) => ({ plantings: [...a.plantings, crop] }))
+        refreshNotifications()
+        return
+      }
       const crop = await api.addCrop(cropBody(planting, accountRef.current.place))
       update((a) => ({ plantings: [...a.plantings, toPlanting(crop)] }))
     }, success)
@@ -302,6 +365,11 @@ export function FarmProvider({ children }) {
   // The API has no way to edit a crop, so a changed crop is added again and the old one deleted.
   async function replacePlanting(planting, changes) {
     const place = changes.place || planting.place || accountRef.current.place
+    if (accountRef.current.demo) {
+      const crop = { ...planting, ...changes, place }
+      update((a) => ({ plantings: a.plantings.map((p) => (p.id === planting.id ? crop : p)) }))
+      return
+    }
     const crop = toPlanting(await api.addCrop(cropBody({ ...planting, ...changes }, place)))
     try {
       await api.deleteCrop(planting.id)
@@ -319,7 +387,9 @@ export function FarmProvider({ children }) {
   }
   function removePlanting(planting, success) {
     return attempt(async () => {
-      await api.deleteCrop(planting.id)
+      if (!accountRef.current.demo) {
+        await api.deleteCrop(planting.id)
+      }
       update((a) => ({ plantings: a.plantings.filter((p) => p.id !== planting.id) }))
       refreshNotifications()
     }, success)
@@ -327,7 +397,9 @@ export function FarmProvider({ children }) {
   // Saves the farm location and moves the crops there, since frost alerts use each crop's location.
   function saveLocation(place, success) {
     return attempt(async () => {
-      await api.savePreferences(preferencesBody(lang, place))
+      if (!accountRef.current.demo) {
+        await api.savePreferences(preferencesBody(lang, place))
+      }
       update(() => ({ place }))
       for (const planting of accountRef.current.plantings) {
         if (planting.place?.lat === place.lat && planting.place?.lon === place.lon) {
@@ -340,23 +412,18 @@ export function FarmProvider({ children }) {
   }
   function resetDemo(success) {
     return attempt(async () => {
-      for (const planting of accountRef.current.plantings) {
-        await api.deleteCrop(planting.id)
-        update((a) => ({ plantings: a.plantings.filter((p) => p.id !== planting.id) }))
-      }
-      await api.savePreferences(preferencesBody(lang, null))
-      update(() => ({ place: null }))
-      for (const planting of demoFarm().plantings) {
-        const crop = toPlanting(await api.addCrop(cropBody(planting, null)))
-        update((a) => ({ plantings: [...a.plantings, crop] }))
-      }
-      updateFarm({ history: [], read: [], checklists: {}, done: [], date: null })
+      update(newDemoFarm)
+      updateFarm({ history: [], read: [], demoRead: [], checklists: {}, done: [], date: null })
       refreshNotifications()
     }, success)
   }
 
   async function markNotificationRead(id) {
     notificationChanges.current += 1
+    if (accountRef.current?.demo) {
+      markDemoRead([id])
+      return
+    }
     try {
       const updated = await api.markRead(id)
       setNotifications((list) => list.map((item) => (item.id === id ? updated : item)))
@@ -365,9 +432,22 @@ export function FarmProvider({ children }) {
     }
     await refreshNotifications()
   }
+  // Demo alerts are evaluated live, so their read state is kept on this device.
+  function markDemoRead(ids) {
+    updateFarm({ demoRead: [...new Set([...(deviceRef.current.demoRead || []), ...ids])].slice(-200) })
+    setNotifications((list) => {
+      const next = list.map((item) => (ids.includes(item.id) ? { ...item, read: true } : item))
+      setUnread(next.filter((n) => !n.read).length)
+      return next
+    })
+  }
   async function markAllRead(localIds) {
     updateFarm({ read: [...new Set([...(deviceRef.current.read || []), ...localIds])] })
     notificationChanges.current += 1
+    if (accountRef.current?.demo) {
+      markDemoRead(notifications.map((n) => n.id))
+      return true
+    }
     const done = await attempt(async () => {
       await api.markAllRead()
       setNotifications((list) => list.map((item) => ({ ...item, read: true })))
@@ -422,7 +502,7 @@ export function FarmProvider({ children }) {
         refreshNotifications,
         markNotificationRead,
         markAllRead,
-        username: farm?.demo ? t.ramesh : farm?.name,
+        username: farm?.demo ? t.demoUser : farm?.name,
         location: farm?.place?.name || t.kheri,
       }}
     >

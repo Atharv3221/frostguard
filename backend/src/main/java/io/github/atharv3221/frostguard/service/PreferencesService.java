@@ -4,6 +4,7 @@ import io.github.atharv3221.frostguard.dto.PreferencesRequest;
 import io.github.atharv3221.frostguard.dto.PreferencesResponse;
 import io.github.atharv3221.frostguard.entity.Preferences;
 import io.github.atharv3221.frostguard.entity.User;
+import io.github.atharv3221.frostguard.exception.DemoAccountReadOnlyException;
 import io.github.atharv3221.frostguard.repository.PreferencesRepository;
 import io.github.atharv3221.frostguard.repository.UserRepository;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -36,9 +37,15 @@ public class PreferencesService {
    * except language, which is required.
    *
    * @throws BadCredentialsException if the user no longer exists
+   * @throws DemoAccountReadOnlyException for the demo account, whose settings stay on the device
    */
   @Transactional
   public PreferencesResponse savePreferences(Long userId, PreferencesRequest request) {
+    User user = userRepository.findById(userId)
+        .orElseThrow(() -> new BadCredentialsException("Invalid email or password."));
+    if (user.isDemo()) {
+      throw new DemoAccountReadOnlyException();
+    }
     Preferences preferences = findOrCreate(userId);
     preferences.setLanguage(request.language());
     preferences.setLatitude(request.latitude());

@@ -11,6 +11,9 @@ import jakarta.persistence.Table;
 @Table(name = "users")
 public class User {
 
+  // The shared demo account. Its farm lives on the device, never in the database.
+  public static final String DEMO_EMAIL = "demo@frostguard.app";
+
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
@@ -42,6 +45,10 @@ public class User {
 
   public Long getId() {
     return id;
+  }
+
+  public boolean isDemo() {
+    return DEMO_EMAIL.equals(email);
   }
 
   public String getEmail() {

@@ -30,11 +30,14 @@ function forecastNights() {
 async function mockApi(page) {
   const blank = { language: 'EN', latitude: null, longitude: null, locationName: null }
   const state = {
-    users: [{ userId: 1, name: 'Demo Farmer', email: 'demo@frostguard.app' }],
+    users: [{ userId: 1, name: 'Demo User', email: 'demo@frostguard.app' }],
     preferences: { 1: { ...blank } },
     crops: [],
     notifications: [],
     nextCrop: 1,
+    // minimum tonight returned by POST /api/crops/evaluate; at 4°C or below it is an alert
+    evaluateMin: 9,
+    evaluated: [],
   }
   const cropView = ({ userId, ...crop }) => ({
     ...crop,
@@ -77,6 +80,29 @@ async function mockApi(page) {
     const own = (item) => item.userId === user.userId
     if (path === '/auth/me') {
       return send(200, { userId: user.userId, name: user.name, email: user.email })
+    }
+    const isDemo = user.email === 'demo@frostguard.app'
+    if (isDemo && ((path === '/crops' && method === 'POST') || (path === '/preferences' && method === 'PUT'))) {
+      return problem(403, 'The demo account is read-only. Its farm is kept on the device.')
+    }
+    if (path === '/crops/evaluate' && method === 'POST') {
+      state.evaluated.push(body)
+      const alert = state.evaluateMin <= 4
+      return send(200, {
+        cropId: null,
+        ...body,
+        weeksSinceSowing: 3,
+        stage: 'VEGETATIVE',
+        level: alert ? 'ALERT' : 'NONE',
+        situation: alert ? 'CLEAR_NIGHT_FROST' : 'NONE',
+        modifiers: [],
+        alert,
+        message: alert
+          ? `Frost likely tonight for your ${body.name}. Lowest ${state.evaluateMin.toFixed(1)}°C around 5 AM.`
+          : `No frost expected tonight for your ${body.name}.`,
+        suggestions: alert ? ['Give the field a light irrigation this evening.'] : [],
+        tonight: { ...forecastNights()[7], minTempC: state.evaluateMin },
+      })
     }
     if (path === '/preferences') {
       if (method === 'PUT') {
@@ -279,6 +305,24 @@ test('signup, catalog and custom crops, validation and return login', async ({ p
   await expect(page.locator('.crop-record')).toHaveCount(1)
 })
 
+test('demo farm stays on the device and gets live crop evaluations', async ({ page, backend }) => {
+  backend.evaluateMin = 1
+  await demo(page)
+  expect(backend.crops).toHaveLength(0)
+  await tab(page, 'alerts').click()
+  await expect(page.locator('.alert-row', { hasText: 'Potato' })).toBeVisible()
+  await expect(page.locator('.alert-row', { hasText: 'Mustard' })).toBeVisible()
+  expect([...new Set(backend.evaluated.map((crop) => crop.name))].sort()).toEqual(['mustard', 'potato'])
+  await page.locator('.alert-row', { hasText: 'Potato' }).click()
+  await expect(page.getByText('Frost likely tonight for your potato.')).toBeVisible()
+  await tab(page, 'profile').click()
+  await expect(page.getByText('Demo User').first()).toBeVisible()
+  await page.reload()
+  await tab(page, 'alerts').click()
+  await expect(page.locator('.alert-row', { hasText: 'Potato' })).toContainText('Read')
+  expect(backend.crops).toHaveLength(0)
+})
+
 test('demo weather charts, alert history, voice fallback, checklist and reset', async ({ page }) => {
   await page.addInitScript(() => {
     window.SpeechSynthesisUtterance = undefined
@@ -361,11 +405,16 @@ test('server alerts show on the Alerts tab, open with advice and are marked read
   page,
   backend,
 }) => {
-  await demo(page)
-  const potato = backend.crops.find((crop) => crop.name === 'potato')
+  // Server alerts come from the daily job, which only checks saved crops, so use a real account.
+  backend.users.push({ userId: 2, name: 'Asha', email: 'asha@example.test', password: 'password1' })
+  backend.preferences[2] = { language: 'EN', latitude: null, longitude: null, locationName: null }
+  const potato = { id: backend.nextCrop++, userId: 2, name: 'potato', latitude: 29.7, longitude: 77 }
+  backend.crops.push({ ...potato, locationName: null, sowedDate: '2026-11-01' })
+  await page.addInitScript(() => localStorage.setItem('frostguard.token', 'token-2'))
+  await page.goto('/home')
   backend.notifications.push({
     id: 1,
-    userId: 1,
+    userId: 2,
     cropId: potato.id,
     cropName: 'potato',
     message: 'Frost likely tonight for your potato. Lowest 1.8°C around 6 AM.',

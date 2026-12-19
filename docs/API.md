@@ -15,10 +15,12 @@ The backend is a Spring Boot app in `backend/`. All endpoints are under `/api` a
 | GET | `/api/auth/me` | token | The logged-in user |
 | GET | `/api/forecast?lat=&lon=` | token | Night-by-night frost forecast for a location |
 | GET | `/api/crops` | token | The user's crops |
-| POST | `/api/crops` | token | Add a crop |
+| POST | `/api/crops` | token | Add a crop (not for the demo user) |
+| POST | `/api/crops/evaluate` | token | Tonight's frost risk for a crop that is not saved |
+| GET | `/api/crops/{id}/evaluation` | token | Tonight's frost risk for a saved crop |
 | DELETE | `/api/crops/{id}` | token | Delete a crop and its alerts |
 | GET | `/api/preferences` | token | The user's language and location |
-| PUT | `/api/preferences` | token | Set or update the user's language and location |
+| PUT | `/api/preferences` | token | Set or update the user's language and location (not for the demo user) |
 | GET | `/api/notifications` | token | The user's frost alerts, newest first |
 | GET | `/api/notifications/unread-count` | token | Number of unread alerts |
 | PATCH | `/api/notifications/{id}/read` | token | Mark one alert as read |
@@ -84,7 +86,9 @@ Errors: `400` blank fields, `401` wrong email or password (the message does not 
 
 ### POST `/api/auth/demo`
 
-No request body. Returns a token for the built-in demo user (`demo@frostguard.app`), which the backend creates on startup with a random password. Anyone can call this, so don't put real data in the demo account.
+No request body. Returns a token for the built-in demo user (`demo@frostguard.app`, named **Demo User**). `backend/src/main/resources/data.sql` creates it on every startup if it is missing, so it exists in any database the backend points at. Its password is the hash of a secret that was thrown away, so no one can log in to it with `/api/auth/login`.
+
+The demo account is shared and read-only: it can't add crops (`POST /api/crops`) or save preferences (`PUT /api/preferences`); both return `403`. The app keeps the demo farm on the device and uses `POST /api/crops/evaluate` to get live frost risk for its crops. On startup, `data.sql` renames an older demo user to **Demo User**, and the backend deletes any crops older versions saved for it.
 
 Response `200 OK`: same shape as signup.
 
@@ -223,6 +227,62 @@ Response `201 Created`: the new crop, in the same shape as one item from the lis
 
 Errors: `400` invalid fields.
 
+### POST `/api/crops/evaluate`
+
+Works out tonight's frost risk for a crop described in the body, from the live forecast. Nothing is saved. This is how the demo farm, whose crops live on the device, gets live alerts.
+
+Request: the same body as `POST /api/crops`.
+
+Response `200 OK`:
+
+```json
+{
+  "cropId": null,
+  "name": "potato",
+  "latitude": 29.7,
+  "longitude": 77.0,
+  "sowedDate": "2026-11-14",
+  "weeksSinceSowing": 5,
+  "stage": "VEGETATIVE",
+  "level": "ALERT",
+  "situation": "CLEAR_NIGHT_FROST",
+  "modifiers": ["COLD_SPELL"],
+  "alert": true,
+  "message": "Frost likely tonight for your potato. Lowest 1.0°C around 5 AM.",
+  "suggestions": [
+    "More cold nights are coming. Give a light irrigation every evening while the cold lasts."
+  ],
+  "tonight": {
+    "date": "2026-12-19",
+    "kind": "TONIGHT",
+    "minTempC": 1.0,
+    "coldestAt": "2026-12-20T05:00:00",
+    "avgWindMs": 1.0,
+    "avgCloudPct": 5.0,
+    "avgHumidityPct": 80.0,
+    "avgSoilMoisture": 0.25
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `cropId` | The saved crop's id, or `null` for `POST /api/crops/evaluate` |
+| `level` | `NONE`, `INFO`, `WATCH` or `ALERT` |
+| `situation` | `CLEAR_NIGHT_FROST`, `WINDY_COLD_WAVE`, `FROST_WATCH`, `FOGGY_COLD` or `NONE` |
+| `modifiers` | Any of `COLD_SPELL` (2 or more risky nights ahead) and `DRY_SOIL` |
+| `alert` | `true` when the daily job would create a notification (`WATCH` or `ALERT`) |
+| `message`, `suggestions` | The same English text the daily job puts in a notification |
+| `tonight` | Tonight's forecast, in the same shape as a night from `/api/forecast` (may be `null`) |
+
+Errors: `400` invalid fields, `503` forecast unavailable.
+
+### GET `/api/crops/{id}/evaluation`
+
+The same evaluation for one of the user's saved crops. Response `200 OK`, in the shape above with `cropId` set.
+
+Errors: `404` if the crop doesn't exist or belongs to another user, `503` forecast unavailable.
+
 ### DELETE `/api/crops/{id}`
 
 No request body. Deletes the crop and all of its notifications. Response `204 No Content`.
@@ -352,6 +412,7 @@ Validation errors (`400`) add an `errors` object with one message per field:
 |---|---|
 | `400` | Invalid fields, a body that isn't valid JSON, an unknown enum value, or bad query parameters |
 | `401` | Missing, expired or invalid token; wrong login details |
+| `403` | The demo user tried to save crops or preferences |
 | `404` | Crop or notification not found |
 | `409` | Email already registered |
 | `503` | Weather forecast unavailable |

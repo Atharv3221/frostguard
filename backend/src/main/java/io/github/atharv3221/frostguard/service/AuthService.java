@@ -1,15 +1,15 @@
 package io.github.atharv3221.frostguard.service;
 
-import java.security.SecureRandom;
-import java.util.Base64;
-
 import io.github.atharv3221.frostguard.dto.AuthResponse;
 import io.github.atharv3221.frostguard.dto.CurrentUserResponse;
 import io.github.atharv3221.frostguard.dto.LoginRequest;
 import io.github.atharv3221.frostguard.dto.SignupRequest;
+import io.github.atharv3221.frostguard.entity.Crop;
 import io.github.atharv3221.frostguard.entity.Preferences;
 import io.github.atharv3221.frostguard.entity.User;
 import io.github.atharv3221.frostguard.exception.EmailAlreadyRegisteredException;
+import io.github.atharv3221.frostguard.repository.CropRepository;
+import io.github.atharv3221.frostguard.repository.NotificationRepository;
 import io.github.atharv3221.frostguard.repository.PreferencesRepository;
 import io.github.atharv3221.frostguard.repository.UserRepository;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -23,23 +23,26 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
-  private static final String DEMO_EMAIL = "demo@frostguard.app";
-  private static final String DEMO_NAME = "Demo Farmer";
   private static final String INVALID_CREDENTIALS = "Invalid email or password.";
 
   private final UserRepository userRepository;
   private final PreferencesRepository preferencesRepository;
+  private final CropRepository cropRepository;
+  private final NotificationRepository notificationRepository;
   private final PasswordEncoder passwordEncoder;
   private final JwtTokenService jwtTokenService;
-  private final SecureRandom secureRandom = new SecureRandom();
 
   public AuthService(
       UserRepository userRepository,
       PreferencesRepository preferencesRepository,
+      CropRepository cropRepository,
+      NotificationRepository notificationRepository,
       PasswordEncoder passwordEncoder,
       JwtTokenService jwtTokenService) {
     this.userRepository = userRepository;
     this.preferencesRepository = preferencesRepository;
+    this.cropRepository = cropRepository;
+    this.notificationRepository = notificationRepository;
     this.passwordEncoder = passwordEncoder;
     this.jwtTokenService = jwtTokenService;
   }
@@ -73,8 +76,8 @@ public class AuthService {
 
   @Transactional(readOnly = true)
   public AuthResponse demoLogin() {
-    User demoUser = userRepository.findByEmail(DEMO_EMAIL)
-        .orElseThrow(() -> new IllegalStateException("Demo user is missing."));
+    User demoUser = userRepository.findByEmail(User.DEMO_EMAIL)
+        .orElseThrow(() -> new IllegalStateException("Demo user is missing; it is created by data.sql."));
     return responseFor(demoUser);
   }
 
@@ -90,12 +93,17 @@ public class AuthService {
         .orElseThrow(() -> new BadCredentialsException(INVALID_CREDENTIALS));
   }
 
+  // The demo user itself comes from data.sql. Earlier versions saved the demo farm
+  // in the database; remove the crops and alerts they left behind.
   @EventListener(ApplicationReadyEvent.class)
   @Transactional
-  public void createDemoUserIfMissing() {
-    if (!userRepository.existsByEmail(DEMO_EMAIL)) {
-      createUser(DEMO_NAME, DEMO_EMAIL, randomPassword());
-    }
+  public void clearDemoFarm() {
+    userRepository.findByEmail(User.DEMO_EMAIL).ifPresent(demoUser -> {
+      for (Crop crop : cropRepository.findByUserIdOrderByIdAsc(demoUser.getId())) {
+        notificationRepository.deleteByCrop(crop);
+        cropRepository.delete(crop);
+      }
+    });
   }
 
   private User createUser(String name, String email, String rawPassword) {
@@ -113,9 +121,4 @@ public class AuthService {
     return new AuthResponse(jwtTokenService.issueFor(user), user.getId(), user.getUsername());
   }
 
-  private String randomPassword() {
-    byte[] bytes = new byte[32];
-    secureRandom.nextBytes(bytes);
-    return Base64.getEncoder().encodeToString(bytes);
-  }
 }

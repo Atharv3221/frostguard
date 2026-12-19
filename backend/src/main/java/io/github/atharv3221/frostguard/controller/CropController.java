@@ -2,8 +2,10 @@ package io.github.atharv3221.frostguard.controller;
 
 import java.util.List;
 
+import io.github.atharv3221.frostguard.dto.CropEvaluation;
 import io.github.atharv3221.frostguard.dto.CropRequest;
 import io.github.atharv3221.frostguard.dto.CropResponse;
+import io.github.atharv3221.frostguard.service.CropEvaluationService;
 import io.github.atharv3221.frostguard.service.CropService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -23,9 +25,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class CropController {
 
   private final CropService cropService;
+  private final CropEvaluationService evaluationService;
 
-  public CropController(CropService cropService) {
+  public CropController(CropService cropService, CropEvaluationService evaluationService) {
     this.cropService = cropService;
+    this.evaluationService = evaluationService;
   }
 
   @GetMapping
@@ -37,6 +41,18 @@ public class CropController {
   @ResponseStatus(HttpStatus.CREATED)
   public CropResponse add(@Valid @RequestBody CropRequest request, @AuthenticationPrincipal Jwt jwt) {
     return cropService.addCrop(userIdOf(jwt), request);
+  }
+
+  // Tonight's frost risk for a crop that is not stored, such as one on the demo farm.
+  @PostMapping("/evaluate")
+  public CropEvaluation evaluate(@Valid @RequestBody CropRequest request) {
+    return evaluationService.evaluateUnsaved(request);
+  }
+
+  // Tonight's frost risk for one of the user's stored crops.
+  @GetMapping("/{id}/evaluation")
+  public CropEvaluation evaluation(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+    return evaluationService.evaluateStored(id, userIdOf(jwt));
   }
 
   @DeleteMapping("/{id}")

@@ -86,6 +86,9 @@ export const api = {
   crops: () => request('/api/crops'),
   addCrop: (body) => request('/api/crops', { method: 'POST', body }),
   deleteCrop: (id) => request('/api/crops/' + id, { method: 'DELETE' }),
+  // Tonight's frost risk for a crop that is not saved (the demo farm's crops).
+  evaluateCrop: (body) => request('/api/crops/evaluate', { method: 'POST', body }),
+  cropEvaluation: (id) => request('/api/crops/' + id + '/evaluation'),
   preferences: () => request('/api/preferences'),
   savePreferences: (body) => request('/api/preferences', { method: 'PUT', body }),
   notifications: () => request('/api/notifications'),
@@ -97,7 +100,7 @@ export const api = {
 export const demoEmail = 'demo@frostguard.app'
 
 // Crops are stored with coordinates. When the farm has no saved location
-// (the demo farm), they use the area the app shows by default.
+// (such as a new demo farm), they use the area the app shows by default.
 export const defaultPlace = { name: 'Kheri, Karnal', lat: 29.7, lon: 77 }
 
 export function toPlace(preferences) {

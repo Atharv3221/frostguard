@@ -40,10 +40,18 @@ function offlineShell() {
 
 // The app calls /api on its own origin; in development and preview Vite forwards
 // those calls to the backend. Set FROSTGUARD_API to use another backend address.
-const api = { '/api': process.env.FROSTGUARD_API || 'http://localhost:8080' }
-
+const api = {
+  '/api': {
+    target: process.env.FROSTGUARD_API || 'http://localhost:8080',
+    configure: (proxy) => {
+      proxy.on('proxyReq', (proxyReq) => {
+        proxyReq.removeHeader('origin')
+      })
+    },
+  },
+}
 export default defineConfig({
   plugins: [react(), tailwindcss(), offlineShell()],
-  server: { proxy: api },
-  preview: { proxy: api },
+  server: { proxy: api, allowedHosts: ['.ngrok-free.app'] },
+  preview: { proxy: api, allowedHosts: ['.ngrok-free.app'] },
 })

@@ -32,6 +32,11 @@ public class ApiExceptionHandler {
     return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
   }
 
+  @ExceptionHandler(DemoAccountReadOnlyException.class)
+  public ProblemDetail demoReadOnly(DemoAccountReadOnlyException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+  }
+
   @ExceptionHandler(EmailAlreadyRegisteredException.class)
   public ProblemDetail emailAlreadyRegistered(EmailAlreadyRegisteredException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());

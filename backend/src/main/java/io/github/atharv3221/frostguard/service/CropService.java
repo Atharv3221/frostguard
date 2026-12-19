@@ -9,6 +9,7 @@ import io.github.atharv3221.frostguard.dto.CropResponse;
 import io.github.atharv3221.frostguard.entity.Crop;
 import io.github.atharv3221.frostguard.entity.User;
 import io.github.atharv3221.frostguard.exception.CropNotFoundException;
+import io.github.atharv3221.frostguard.exception.DemoAccountReadOnlyException;
 import io.github.atharv3221.frostguard.repository.CropRepository;
 import io.github.atharv3221.frostguard.repository.NotificationRepository;
 import io.github.atharv3221.frostguard.repository.UserRepository;
@@ -47,11 +48,15 @@ public class CropService {
    * Adds a crop for the user.
    *
    * @throws BadCredentialsException if the user no longer exists
+   * @throws DemoAccountReadOnlyException for the demo account, whose crops stay on the device
    */
   @Transactional
   public CropResponse addCrop(Long userId, CropRequest request) {
     User user = userRepository.findById(userId)
         .orElseThrow(() -> new BadCredentialsException("Invalid email or password."));
+    if (user.isDemo()) {
+      throw new DemoAccountReadOnlyException();
+    }
     Crop crop = new Crop(user, request.name(), request.latitude(), request.longitude(),
         request.locationName(), request.sowedDate());
     cropRepository.save(crop);
