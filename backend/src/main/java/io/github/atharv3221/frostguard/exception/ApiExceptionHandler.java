@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
@@ -23,6 +24,11 @@ public class ApiExceptionHandler {
 
   @ExceptionHandler(NotificationNotFoundException.class)
   public ProblemDetail notificationNotFound(NotificationNotFoundException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+  }
+
+  @ExceptionHandler(CropNotFoundException.class)
+  public ProblemDetail cropNotFound(CropNotFoundException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
   }
 
@@ -52,6 +58,13 @@ public class ApiExceptionHandler {
         "Some fields are invalid.");
     problem.setProperty("errors", errors);
     return problem;
+  }
+
+  // malformed JSON, or a value of the wrong type (such as an unknown language)
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ProblemDetail unreadableBody(HttpMessageNotReadableException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+        "The request body is missing or is not valid JSON for this request.");
   }
 
   @ExceptionHandler(IllegalArgumentException.class)

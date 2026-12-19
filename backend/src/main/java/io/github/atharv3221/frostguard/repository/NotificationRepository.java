@@ -33,4 +33,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
         and n.crop.id in (select c.id from Crop c where c.user.id = :userId)
       """)
   int markAllReadByUserId(@Param("userId") Long userId);
+
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query("delete from Notification n where n.crop = :crop")
+  int deleteByCrop(@Param("crop") Crop crop);
 }

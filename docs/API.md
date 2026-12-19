@@ -1,0 +1,386 @@
+# FrostGuard Backend API
+
+The backend is a Spring Boot app in `backend/`. All endpoints are under `/api` and use JSON.
+
+- Base URL (local): `http://localhost:8080` (change with the `PORT` env var)
+- CORS: only the origins in `CORS_ALLOWED_ORIGINS` are allowed (default `http://localhost:5173`)
+
+## Endpoints at a glance
+
+| Method | Path | Auth | What it does |
+|---|---|---|---|
+| POST | `/api/auth/signup` | none | Create an account and get a token |
+| POST | `/api/auth/login` | none | Log in with email and password |
+| POST | `/api/auth/demo` | none | Get a token for the shared demo user |
+| GET | `/api/auth/me` | token | The logged-in user |
+| GET | `/api/forecast?lat=&lon=` | token | Night-by-night frost forecast for a location |
+| GET | `/api/crops` | token | The user's crops |
+| POST | `/api/crops` | token | Add a crop |
+| DELETE | `/api/crops/{id}` | token | Delete a crop and its alerts |
+| GET | `/api/preferences` | token | The user's language and location |
+| PUT | `/api/preferences` | token | Set or update the user's language and location |
+| GET | `/api/notifications` | token | The user's frost alerts, newest first |
+| GET | `/api/notifications/unread-count` | token | Number of unread alerts |
+| PATCH | `/api/notifications/{id}/read` | token | Mark one alert as read |
+| PATCH | `/api/notifications/read-all` | token | Mark all alerts as read |
+
+## Authentication
+
+Signup, login and demo return a JWT. Send it on every other request:
+
+```
+Authorization: Bearer <token>
+```
+
+- Tokens are signed with HS256 and last 168 hours (7 days) by default (`frostguard.jwt.expiry-hours`).
+- The token's `sub` claim is the user id.
+- The backend is stateless: there are no sessions or cookies, and no logout endpoint. To log out, the client throws the token away.
+- A missing, expired or invalid token gets `401`.
+
+### POST `/api/auth/signup`
+
+Request:
+
+```json
+{
+  "name": "Ramesh Kumar",
+  "email": "ramesh@example.com",
+  "password": "at-least-8-chars"
+}
+```
+
+| Field | Rules |
+|---|---|
+| `name` | required, 1–100 characters, trimmed |
+| `email` | required, valid email, max 150 characters, trimmed and lowercased |
+| `password` | required, 8–72 characters |
+
+Response `201 Created`:
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "userId": 42,
+  "name": "Ramesh Kumar"
+}
+```
+
+Errors: `400` invalid fields, `409` email already registered.
+
+### POST `/api/auth/login`
+
+Request:
+
+```json
+{
+  "email": "ramesh@example.com",
+  "password": "at-least-8-chars"
+}
+```
+
+Response `200 OK`: same shape as signup.
+
+Errors: `400` blank fields, `401` wrong email or password (the message does not say which).
+
+### POST `/api/auth/demo`
+
+No request body. Returns a token for the built-in demo user (`demo@frostguard.app`), which the backend creates on startup with a random password. Anyone can call this, so don't put real data in the demo account.
+
+Response `200 OK`: same shape as signup.
+
+### GET `/api/auth/me`
+
+Response `200 OK`:
+
+```json
+{
+  "userId": 42,
+  "name": "Ramesh Kumar",
+  "email": "ramesh@example.com"
+}
+```
+
+Errors: `401` if the token is invalid or the user no longer exists.
+
+## Forecast
+
+### GET `/api/forecast?lat={lat}&lon={lon}`
+
+Returns the last 7 nights, tonight, and the next 2 nights for a location, based on Open-Meteo data.
+
+| Query param | Rules |
+|---|---|
+| `lat` | required, -90 to 90 |
+| `lon` | required, -180 to 180 |
+
+How it works:
+
+- The location is snapped to a grid of 0.05° (about 5 km). Everyone in the same cell shares one forecast.
+- Forecasts are cached in memory per cell for 4 hours (`frostguard.forecast.cache-hours`) and rebuilt at the start of each new day.
+- A "night" runs from 18:00 to 08:00 the next morning, in local time (`frostguard.timezone`, default `Asia/Kolkata`). A night with fewer than 10 hours of temperature data is left out.
+
+Response `200 OK`:
+
+```json
+{
+  "cellId": "28.60_77.20",
+  "fetchedAt": "2026-12-19T06:51:12.345Z",
+  "fromCache": false,
+  "stale": false,
+  "nights": [
+    {
+      "date": "2026-12-19",
+      "kind": "TONIGHT",
+      "minTempC": 3.4,
+      "coldestAt": "2026-12-20T06:00:00",
+      "avgWindMs": 1.2,
+      "avgCloudPct": 8.0,
+      "avgHumidityPct": 86.0,
+      "avgSoilMoisture": 0.213
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `cellId` | The grid cell, as `lat_lon` |
+| `fetchedAt` | When the data was fetched from Open-Meteo (UTC) |
+| `fromCache` | `true` if served from the cache without calling Open-Meteo |
+| `stale` | `true` if Open-Meteo failed and an older copy from today was served instead |
+| `nights[].date` | The evening the night starts on |
+| `nights[].kind` | `PAST`, `TONIGHT` or `FORECAST` |
+| `nights[].minTempC` | Lowest temperature of the night, °C |
+| `nights[].coldestAt` | Local time of the lowest temperature |
+| `nights[].avgWindMs` | Average wind speed at 10 m, m/s (may be `null`) |
+| `nights[].avgCloudPct` | Average cloud cover, % (may be `null`) |
+| `nights[].avgHumidityPct` | Average relative humidity, % (may be `null`) |
+| `nights[].avgSoilMoisture` | Average soil moisture in the top 1 cm, m³/m³ (may be `null`) |
+
+Nights are in date order, oldest first.
+
+Errors: `400` missing or out-of-range `lat`/`lon`, `503` Open-Meteo is unavailable and there is no cached copy from today.
+
+## Crops
+
+Each user has their own crops. The frost alert job checks every crop once a day.
+
+A user only ever sees their own crops. Asking for someone else's crop gets `404`, the same as one that doesn't exist.
+
+### GET `/api/crops`
+
+Response `200 OK`, oldest first:
+
+```json
+[
+  {
+    "id": 1,
+    "name": "Mustard",
+    "latitude": 29.69,
+    "longitude": 76.99,
+    "locationName": "Karnal, Haryana",
+    "sowedDate": "2026-10-20",
+    "weeksSinceSowing": 8,
+    "stage": "FLOWERING",
+    "status": null
+  }
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | The crop name. The backend knows the growth stages of `potato`, `mustard`, `chickpea`, `tomato` and `wheat` (case doesn't matter). Any other name is treated as always at risk from frost. |
+| `latitude`, `longitude` | Where the field is; used for the forecast |
+| `locationName` | Optional place name, for display (may be `null`) |
+| `sowedDate` | Date of sowing or transplanting |
+| `weeksSinceSowing` | Whole weeks since `sowedDate`, as of today |
+| `stage` | `SEEDLING`, `VEGETATIVE`, `FLOWERING` or `NOT_SENSITIVE`, worked out from the crop and the weeks since sowing |
+| `status` | `SAFE`, `WATCH` or `FROST_RISK`. Reserved: always `null` for now, because the alert job doesn't set it yet |
+
+### POST `/api/crops`
+
+Request:
+
+```json
+{
+  "name": "Mustard",
+  "latitude": 29.69,
+  "longitude": 76.99,
+  "locationName": "Karnal, Haryana",
+  "sowedDate": "2026-10-20"
+}
+```
+
+| Field | Rules |
+|---|---|
+| `name` | required, max 50 characters, trimmed |
+| `latitude` | required, -90 to 90 |
+| `longitude` | required, -180 to 180 |
+| `locationName` | optional, max 150 characters; blank is stored as `null` |
+| `sowedDate` | required, `YYYY-MM-DD`, today or earlier |
+
+Response `201 Created`: the new crop, in the same shape as one item from the list.
+
+Errors: `400` invalid fields.
+
+### DELETE `/api/crops/{id}`
+
+No request body. Deletes the crop and all of its notifications. Response `204 No Content`.
+
+Errors: `404` if the crop doesn't exist or belongs to another user.
+
+## Preferences
+
+Each user has one set of preferences. Signup creates them with the defaults (language `EN`, no location). If they are ever missing, `GET` creates the defaults.
+
+### GET `/api/preferences`
+
+Response `200 OK`:
+
+```json
+{
+  "language": "EN",
+  "latitude": 29.69,
+  "longitude": 76.99,
+  "locationName": "Karnal, Haryana"
+}
+```
+
+`latitude`, `longitude` and `locationName` are `null` until set.
+
+### PUT `/api/preferences`
+
+Creates the preferences if they are missing, otherwise replaces them. Send every field each time: a field that is left out is cleared (except `language`, which is required).
+
+Request:
+
+```json
+{
+  "language": "HI",
+  "latitude": 29.69,
+  "longitude": 76.99,
+  "locationName": "Karnal, Haryana"
+}
+```
+
+| Field | Rules |
+|---|---|
+| `language` | required, one of `EN` (English), `HI` (Hindi), `MR` (Marathi), `GU` (Gujarati), `PA` (Punjabi), in upper case |
+| `latitude` | optional, -90 to 90 |
+| `longitude` | optional, -180 to 180 |
+| `locationName` | optional, max 150 characters; blank is stored as `null` |
+
+`latitude` and `longitude` must be given together or both left out.
+
+Response `200 OK`: the saved preferences, in the same shape as `GET`.
+
+Errors: `400` invalid fields, or an unknown `language`.
+
+## Notifications
+
+Notifications are frost alerts for the user's crops. A scheduled job creates them (see "Frost alert job" below). The client can only read them and mark them as read.
+
+A user only ever sees notifications for their own crops. Asking for someone else's notification gets `404`, the same as one that doesn't exist.
+
+### GET `/api/notifications`
+
+Response `200 OK`, newest first:
+
+```json
+[
+  {
+    "id": 7,
+    "cropId": 3,
+    "cropName": "Mustard",
+    "message": "Frost likely tonight for your Mustard. Lowest 1.8°C around 6 AM.",
+    "suggestion": "Give the field a light irrigation this evening. Wet soil keeps the field warmer at night.\nYour crop is flowering. Ask your local KVK about a frost-protection spray before the next cold night.",
+    "audioKey": null,
+    "read": false,
+    "createdAt": "2026-12-19T09:00:01.120Z"
+  }
+]
+```
+
+- `suggestion` holds one or more pieces of advice, separated by `\n`.
+- `audioKey` is reserved for a voice clip of the alert and is always `null` for now.
+
+### GET `/api/notifications/unread-count`
+
+Response `200 OK`:
+
+```json
+{ "count": 2 }
+```
+
+### PATCH `/api/notifications/{id}/read`
+
+No request body. Response `200 OK`: the updated notification, in the same shape as one item from the list.
+
+Errors: `404` if the notification doesn't exist or belongs to another user.
+
+### PATCH `/api/notifications/read-all`
+
+No request body. Response `204 No Content`.
+
+## Errors
+
+Errors use the Problem Details format (`application/problem+json`):
+
+```json
+{
+  "title": "Conflict",
+  "status": 409,
+  "detail": "An account with this email already exists."
+}
+```
+
+Validation errors (`400`) add an `errors` object with one message per field:
+
+```json
+{
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Some fields are invalid.",
+  "errors": {
+    "email": "must be a well-formed email address",
+    "password": "size must be between 8 and 72"
+  }
+}
+```
+
+| Status | When |
+|---|---|
+| `400` | Invalid fields, a body that isn't valid JSON, an unknown enum value, or bad query parameters |
+| `401` | Missing, expired or invalid token; wrong login details |
+| `404` | Crop or notification not found |
+| `409` | Email already registered |
+| `503` | Weather forecast unavailable |
+
+## Frost alert job
+
+This is not an endpoint, but it is where notifications come from.
+
+- It runs every day at 14:30 local time (`frostguard.alert.cron`, `frostguard.timezone`).
+- For each crop, it gets tonight's forecast, works out the crop's growth stage from its sowing date, and decides the risk.
+- It creates a notification when the risk is `WATCH` (frost possible, minimum at or below 4 °C) or `ALERT` (frost likely, a clear, calm night at or below 4 °C, any night at or below 2 °C, or a windy cold wave).
+- Crops at a stage frost can't hurt (for example wheat before flowering) get no alert.
+- It creates at most one notification per crop per day, even if the job runs twice.
+
+## Not built yet
+
+- **Editing a crop:** crops can be added and deleted, but not changed. To fix a crop, delete it and add it again.
+- **Crop status:** the alert job doesn't set `status` yet, so it is always `null`.
+- **Scheduling:** `@EnableScheduling` is missing from the app, so the frost alert job doesn't run yet.
+
+## Configuration
+
+These are set through environment variables in `backend/src/main/resources/application.properties`:
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `DB_URL` | `jdbc:postgresql://localhost:5432/frostguard` | Postgres connection |
+| `DB_USERNAME` | — (required) | Postgres user |
+| `DB_PASSWORD` | — (required) | Postgres password |
+| `JWT_TOKEN` | — (required, at least 32 bytes) | Secret used to sign tokens |
+| `PORT` | `8080` | HTTP port |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated list of allowed frontend origins |

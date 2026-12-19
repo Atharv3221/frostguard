@@ -47,6 +47,16 @@ public class Crop {
 
   protected Crop() {}
 
+  public Crop(User user, String name, Double latitude, Double longitude,
+      String locationName, LocalDate sowedDate) {
+    this.user = user;
+    this.name = name;
+    this.latitude = latitude;
+    this.longitude = longitude;
+    this.locationName = locationName;
+    this.sowedDate = sowedDate;
+  }
+
   public long weeksSinceSowing(LocalDate today) {
     if (sowedDate == null || today.isBefore(sowedDate)) {
       return 0;
