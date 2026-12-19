@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import { dateKey } from '../src/farm.js'
 import { indiaDate, shiftDate } from '../src/weather.js'
@@ -6,7 +6,136 @@ import { indiaDate, shiftDate } from '../src/weather.js'
 const tabs = ['home', 'forecast', 'crops', 'alerts', 'profile']
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const tab = (page, route) => page.locator(`.tabs a[href="/${route}"]`)
-const weatherUrl = 'https://api.open-meteo.com/v1/forecast?**'
+const weatherUrl = '**/api/forecast?**'
+
+// Tonight is 2°C under a clear, calm sky; the next nights are a degree warmer each.
+function forecastNights() {
+  return Array.from({ length: 10 }, (_, i) => {
+    const offset = i - 7
+    const date = shiftDate(indiaDate(), offset)
+    return {
+      date,
+      kind: offset < 0 ? 'PAST' : offset ? 'FORECAST' : 'TONIGHT',
+      minTempC: 2 + Math.max(0, offset),
+      coldestAt: shiftDate(date, 1) + 'T05:00:00',
+      avgWindMs: 1.1,
+      avgCloudPct: 8,
+      avgHumidityPct: 80,
+      avgSoilMoisture: 0.2,
+    }
+  })
+}
+
+// An in-memory stand-in for the backend described in docs/API.md, one per test.
+async function mockApi(page) {
+  const blank = { language: 'EN', latitude: null, longitude: null, locationName: null }
+  const state = {
+    users: [{ userId: 1, name: 'Demo Farmer', email: 'demo@frostguard.app' }],
+    preferences: { 1: { ...blank } },
+    crops: [],
+    notifications: [],
+    nextCrop: 1,
+  }
+  const cropView = ({ userId, ...crop }) => ({
+    ...crop,
+    weeksSinceSowing: 0,
+    stage: 'VEGETATIVE',
+    status: null,
+  })
+  const noticeView = ({ userId, ...notice }) => notice
+  await page.route('**/api/**', async (route) => {
+    const request = route.request()
+    const method = request.method()
+    const path = new URL(request.url()).pathname.replace(/^\/api/, '')
+    const body = request.postData() ? request.postDataJSON() : null
+    const send = (status, json) => route.fulfill(json === undefined ? { status } : { status, json })
+    const problem = (status, detail) => send(status, { title: 'Error', status, detail })
+    const session = (user, status = 200) =>
+      send(status, { token: 'token-' + user.userId, userId: user.userId, name: user.name })
+    if (method === 'POST' && path === '/auth/demo') {
+      return session(state.users[0])
+    }
+    if (method === 'POST' && path === '/auth/signup') {
+      if (state.users.some((user) => user.email === body.email)) {
+        return problem(409, 'An account with this email already exists.')
+      }
+      const user = { userId: state.users.length + 1, ...body }
+      state.users.push(user)
+      state.preferences[user.userId] = { ...blank }
+      return session(user, 201)
+    }
+    if (method === 'POST' && path === '/auth/login') {
+      const user = state.users.find((u) => u.email === body.email && u.password === body.password)
+      return user ? session(user) : problem(401, 'Invalid email or password.')
+    }
+    const user = state.users.find(
+      (u) => request.headers().authorization === 'Bearer token-' + u.userId,
+    )
+    if (!user) {
+      return problem(401, 'Authentication is required. Please log in again.')
+    }
+    const own = (item) => item.userId === user.userId
+    if (path === '/auth/me') {
+      return send(200, { userId: user.userId, name: user.name, email: user.email })
+    }
+    if (path === '/preferences') {
+      if (method === 'PUT') {
+        state.preferences[user.userId] = body
+      }
+      return send(200, state.preferences[user.userId])
+    }
+    if (path === '/crops' && method === 'GET') {
+      return send(200, state.crops.filter(own).map(cropView))
+    }
+    if (path === '/crops' && method === 'POST') {
+      const crop = { id: state.nextCrop++, userId: user.userId, ...body }
+      state.crops.push(crop)
+      return send(201, cropView(crop))
+    }
+    const cropId = Number(path.match(/^\/crops\/(\d+)$/)?.[1])
+    if (cropId && method === 'DELETE') {
+      if (!state.crops.some((crop) => own(crop) && crop.id === cropId)) {
+        return problem(404, 'Crop ' + cropId + ' was not found.')
+      }
+      state.crops = state.crops.filter((crop) => crop.id !== cropId)
+      state.notifications = state.notifications.filter((notice) => notice.cropId !== cropId)
+      return send(204)
+    }
+    if (path === '/forecast') {
+      return send(200, {
+        cellId: 'test',
+        fetchedAt: new Date().toISOString(),
+        fromCache: false,
+        stale: false,
+        nights: forecastNights(),
+      })
+    }
+    const mine = state.notifications.filter(own)
+    if (path === '/notifications') {
+      return send(200, mine.toReversed().map(noticeView))
+    }
+    if (path === '/notifications/unread-count') {
+      return send(200, { count: mine.filter((notice) => !notice.read).length })
+    }
+    if (path === '/notifications/read-all') {
+      for (const notice of mine) {
+        notice.read = true
+      }
+      return send(204)
+    }
+    const read = mine.find((notice) => path === '/notifications/' + notice.id + '/read')
+    if (read) {
+      read.read = true
+      return send(200, noticeView(read))
+    }
+    return problem(404, 'Not found')
+  })
+  return state
+}
+
+const test = base.extend({
+  backend: [async ({ page }, use) => use(await mockApi(page)), { auto: true }],
+})
 
 async function demo(page) {
   await page.goto('/')
@@ -19,20 +148,6 @@ async function place(page, name = 'Kheri') {
   await button(page, 'Search').click()
   await page.locator('.places button').first().click()
   await button(page, 'Confirm location').click()
-}
-
-async function mockWeather(page) {
-  const hourly = { time: [], temperature_2m: [], cloud_cover: [], wind_speed_10m: [] }
-  for (let offset = -7; offset <= 3; offset++) {
-    const day = shiftDate(indiaDate(), offset)
-    for (let hour = 0; hour < 24; hour++) {
-      hourly.time.push(day + 'T' + String(hour).padStart(2, '0') + ':00')
-      hourly.temperature_2m.push(hour === 5 ? 2 + Math.max(0, offset) : 7)
-      hourly.cloud_cover.push(8)
-      hourly.wind_speed_10m.push(1.1)
-    }
-  }
-  await page.route(weatherUrl, (route) => route.fulfill({ json: { hourly } }))
 }
 
 const pageErrors = new WeakMap()
@@ -69,6 +184,8 @@ test('accessibility checks pass on public and farmer pages in both themes', asyn
   await page.goto('/')
   const check = async (path) => {
     await page.goto(path)
+    // the saved session loads from the server first
+    await expect(page.locator('h1')).toBeVisible()
     const result = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze()
@@ -110,8 +227,7 @@ test('homepage skip link and forecast controls work with reduced motion', async 
   await expect(page.locator('.field-notes > div')).not.toHaveAttribute('style', /transform|opacity/)
 })
 
-test('practice signup, catalog and custom crops, validation and return login', async ({ page }) => {
-  await mockWeather(page)
+test('signup, catalog and custom crops, validation and return login', async ({ page, backend }) => {
   await page.goto('/crops')
   await expect(page).toHaveURL(/\/login$/)
   await page.goto('/signup')
@@ -133,10 +249,12 @@ test('practice signup, catalog and custom crops, validation and return login', a
   await expect(page.locator('[aria-invalid=true]')).toHaveCount(3)
   await page.getByLabel('Your name').fill('Nisha')
   await page.getByLabel('Email', { exact: true }).fill('farm@example.test')
-  await page.getByLabel('Practice password').fill('test-pass-123')
+  await page.getByLabel('Password', { exact: true }).fill('test-pass-123')
   await button(page, 'Create free account').click()
   await expect(page).toHaveURL(/\/home$/)
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('test-pass-123')
+  expect(backend.crops.map((crop) => crop.name).sort()).toEqual(['Fenugreek', 'wheat'])
+  expect(backend.preferences[2].locationName).toBe('Kheri, Karnal')
   await tab(page, 'crops').click()
   const crop = page.locator('.crop-record').filter({ hasText: 'Fenugreek' })
   await expect(crop).toBeVisible()
@@ -146,10 +264,15 @@ test('practice signup, catalog and custom crops, validation and return login', a
   await crop.getByRole('button', { name: /Remove/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(crop).toHaveCount(0)
+  expect(backend.crops.map((crop) => crop.name)).toEqual(['wheat'])
   await tab(page, 'profile').click()
   await button(page, 'Log out').click()
   await page.goto('/login')
   await page.getByLabel('Email').fill('farm@example.test')
+  await page.getByLabel('Password', { exact: true }).fill('wrong-pass-1')
+  await button(page, 'Log in').click()
+  await expect(page.getByText('Email or password is incorrect.')).toBeVisible()
+  await page.getByLabel('Password', { exact: true }).fill('test-pass-123')
   await button(page, 'Log in').click()
   await expect(page).toHaveURL(/\/home$/)
   await tab(page, 'crops').click()
@@ -192,7 +315,6 @@ test('production install assets, offline forecast cache and failed weather recov
   page,
   context,
 }) => {
-  await mockWeather(page)
   await demo(page)
   await tab(page, 'profile').click()
   await button(page, 'Change location').click()
@@ -231,9 +353,42 @@ test('production install assets, offline forecast cache and failed weather recov
   await page.reload()
   await expect(page.locator('.weather-error')).toContainText('Showing example weather')
   await page.unroute(weatherUrl)
-  await mockWeather(page)
   await button(page, 'Try again').click()
   await expect(page.locator('.source')).toBeVisible()
+})
+
+test('server alerts show on the Alerts tab, open with advice and are marked read', async ({
+  page,
+  backend,
+}) => {
+  await demo(page)
+  const potato = backend.crops.find((crop) => crop.name === 'potato')
+  backend.notifications.push({
+    id: 1,
+    userId: 1,
+    cropId: potato.id,
+    cropName: 'potato',
+    message: 'Frost likely tonight for your potato. Lowest 1.8°C around 6 AM.',
+    suggestion: 'Give the field a light irrigation this evening.\nCover young plants before dark.',
+    audioKey: null,
+    read: false,
+    createdAt: new Date().toISOString(),
+  })
+  await page.reload()
+  await expect(tab(page, 'alerts').locator('.badge')).toHaveText('1')
+  await tab(page, 'alerts').click()
+  const row = page.locator('.alert-row').filter({ hasText: 'Frost warning · Potato' })
+  await expect(row).toContainText('Unread')
+  await row.click()
+  await expect(page).toHaveURL(/\/alerts\/n1$/)
+  await expect(page.locator('.advisory')).toContainText('Lowest 1.8°C')
+  await expect(page.locator('.advice li')).toHaveCount(2)
+  await expect(tab(page, 'alerts').locator('.badge')).toHaveCount(0)
+  expect(backend.notifications[0].read).toBe(true)
+  await tab(page, 'alerts').click()
+  await expect(row).not.toContainText('Unread')
+  await button(page, 'Mark all as read').click()
+  await expect(page.locator('.alert-row').filter({ hasText: 'Unread' })).toHaveCount(0)
 })
 
 test('test notifications handle denial and deep-link to the alert when enabled', async ({ page }) => {

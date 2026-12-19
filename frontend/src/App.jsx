@@ -83,7 +83,7 @@ function Preferences() {
 }
 
 function Header({ inside }) {
-  const { t, username, logout, farm } = useFarm()
+  const { t, username, logout, farm, unread } = useFarm()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const header = useRef(null)
@@ -120,6 +120,11 @@ function Header({ inside }) {
                   <>
                     <Icon aria-hidden weight={isActive ? 'fill' : 'regular'} />
                     {t[key]}
+                    {key === 'alerts' && unread > 0 && (
+                      <span className="badge" title={t.unread}>
+                        {unread > 99 ? '99+' : unread}
+                      </span>
+                    )}
                   </>
                 )}
               </NavLink>
@@ -192,12 +197,19 @@ function Header({ inside }) {
 
 function Shell() {
   const { pathname } = useLocation()
-  const { farm, t } = useFarm()
+  const { farm, t, status } = useFarm()
   const section = pathname.split('/')[1]
   const inside = tabs.some(([k]) => k === section)
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
+  if (inside && !farm && status === 'loading') {
+    return (
+      <main className="wrap section">
+        <p role="status">{t.signingIn}</p>
+      </main>
+    )
+  }
   if (inside && !farm) return <Navigate to="/login" replace />
   return (
     <>

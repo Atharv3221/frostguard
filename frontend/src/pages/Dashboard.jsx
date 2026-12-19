@@ -61,8 +61,8 @@ function Plantings({ list }) {
         </Link>
       </div>
       {!list.length && <p>{t.chooseCrop}</p>}
-      {list.map(({ type, sowing, sensitive, days }) => (
-        <article key={type + sowing}>
+      {list.map(({ id, type, sowing, sensitive, days }) => (
+        <article key={id ?? type + sowing}>
           <CropArt type={type} />
           <div>
             <h3 className="wrap-anywhere">{cropName(type, t)}</h3>
@@ -160,10 +160,14 @@ export default function Dashboard({ section }) {
           </p>
         </div>
         <span>
-          {farm.demo ? t.demoFarm : t.practice}
-          {weatherPage && weather.source !== 'loading'
-            ? ' · ' + t[['live', 'stale'].includes(weather.source) ? 'area' : 'weather']
-            : null}
+          {[
+            farm.demo && t.demoFarm,
+            weatherPage &&
+              weather.source !== 'loading' &&
+              t[['live', 'stale'].includes(weather.source) ? 'area' : 'weather'],
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       </div>
       {weatherPage && <Source />}

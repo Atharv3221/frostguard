@@ -189,7 +189,10 @@ export function CropStep({ plantings, change, next }) {
     setDate('')
     setError('')
     setPickerId((value) => value + 1)
-    if (showFeedback) notify('added')
+    // in the crop editor, the toast waits until the server has saved the planting
+    if (showFeedback && next) {
+      notify('added')
+    }
     return true
   }
   return (
@@ -279,62 +282,108 @@ export function CropStep({ plantings, change, next }) {
   )
 }
 
+// Server validation errors, by field, as message keys.
+const fieldErrors = { name: ['username', 'nameErr'], email: ['email', 'emailErr'], password: ['password', 'pwErr'] }
+
 function Account({ data }) {
-  const { t, openFarm, hasFarm } = useFarm()
+  const { t, login, signup, startDemo } = useFarm()
   const [errors, setErrors] = useState({})
-  function submit(e) {
+  const [busy, setBusy] = useState('')
+  async function submit(e) {
     e.preventDefault()
-    const form = e.currentTarget
-    const fields = form.elements
+    if (busy) {
+      return
+    }
+    const fields = e.currentTarget.elements
     const email = fields.email.value.trim().toLowerCase()
+    const password = fields.password.value
     const issues = {}
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) issues.email = 'emailErr'
-    else if (data && hasFarm(email)) issues.email = 'exists'
-    else if (!data && !hasFarm(email)) issues.email = 'missing'
     if (data) {
       if (!fields.username.value.trim()) issues.username = 'nameErr'
-      if (fields.password.value.length < 8) issues.password = 'pwErr'
+      if (password.length < 8) {
+        issues.password = 'pwErr'
+      }
+    } else if (!password) {
+      issues.password = 'pwRequired'
     }
     setErrors(issues)
     const first = Object.keys(issues)[0]
     if (first) return fields[first].focus()
-    if (data) {
-      fields.password.value = ''
-      openFarm(email, { ...data, name: fields.username.value.trim(), email })
-    } else openFarm(email)
+    setBusy('submit')
+    const error = data
+      ? await signup({ ...data, name: fields.username.value.trim(), email, password })
+      : await login(email, password)
+    setBusy('')
+    if (!error) {
+      return
+    }
+    const found = {}
+    if (error.status === 409) {
+      found.email = 'exists'
+    } else if (error.status === 401) {
+      found.password = 'missing'
+    } else if (error.status === 400) {
+      for (const field of Object.keys(error.errors)) {
+        const [name, key] = fieldErrors[field] || []
+        if (name) {
+          found[name] = key
+        }
+      }
+    }
+    if (!Object.keys(found).length) {
+      found.form = 'serverErr'
+    }
+    setErrors(found)
+    if (!found.form) {
+      fields[Object.keys(found)[0]].focus()
+    }
+  }
+  async function demo() {
+    setBusy('demo')
+    await startDemo()
+    setBusy('')
   }
   return (
     <>
-      <p className="practice">
-        <b>{t.practice}. </b>
-        {data ? t.disclaimer : t.resume}
-      </p>
+      <p className="practice">{data ? t.disclaimer : t.resume}</p>
       <form
         noValidate
         onSubmit={submit}
-        onChange={(e) => setErrors({ ...errors, [e.target.name]: null })}
+        onChange={(e) => setErrors({ ...errors, [e.target.name]: null, form: null })}
       >
         {data && (
           <Field
             label={t.name}
             name="username"
             autoComplete="off"
-            maxLength={50}
+            maxLength={100}
             error={t[errors.username]}
           />
         )}
-        <Field type="email" label={t.email} autoComplete="email" name="email" error={t[errors.email]} />
-        {data && (
-          <Field
-            type="password"
-            label={t.password}
-            name="password"
-            autoComplete="new-password"
-            hint={t.pwErr}
-            error={t[errors.password]}
-          />
+        <Field
+          type="email"
+          label={t.email}
+          autoComplete="email"
+          name="email"
+          maxLength={150}
+          error={t[errors.email]}
+        />
+        <Field
+          type="password"
+          label={t.password}
+          name="password"
+          autoComplete={data ? 'new-password' : 'current-password'}
+          maxLength={72}
+          hint={data ? t.pwErr : undefined}
+          error={t[errors.password]}
+        />
+        {errors.form && (
+          <p className="error" role="alert">
+            {t[errors.form]}
+          </p>
         )}
-        <Button type="submit">
+        <Button type="submit" busy={busy === 'submit'} disabled={!!busy}>
           {data ? t.signup : t.login}
           <ArrowRightIcon />
         </Button>
@@ -342,7 +391,13 @@ function Account({ data }) {
       {!data && (
         <>
           <div className="or">{t.or}</div>
-          <Button variant="secondary" icon={FarmIcon} onClick={() => openFarm('demo')}>
+          <Button
+            variant="secondary"
+            icon={FarmIcon}
+            busy={busy === 'demo'}
+            disabled={!!busy}
+            onClick={demo}
+          >
             {t.demo}
           </Button>
         </>

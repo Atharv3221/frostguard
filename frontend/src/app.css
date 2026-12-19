@@ -175,6 +175,20 @@
   .tabs svg {
     font-size: 21px;
   }
+  .tabs a {
+    position: relative;
+  }
+  .tabs .badge {
+    min-width: 22px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--danger);
+    color: var(--surface);
+    font-size: 13px;
+    font-weight: 750;
+    line-height: 20px;
+    text-align: center;
+  }
   .avatar {
     font-weight: 750;
     font-size: 17px;
@@ -834,6 +848,15 @@
       padding: 7px 2px;
       width: 20%;
       text-align: center;
+    }
+    .tabs .badge {
+      position: absolute;
+      top: 3px;
+      left: calc(50% + 6px);
+      font-size: 12px;
+      line-height: 18px;
+      padding: 0 5px;
+      min-width: 18px;
     }
     .dashboard {
       padding-bottom: 140px;

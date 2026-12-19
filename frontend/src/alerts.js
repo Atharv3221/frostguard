@@ -22,3 +22,20 @@ export function latestAlerts(farm, weather) {
   const history = farm.history || []
   return current ? [...history.filter((a) => a.id !== current.id), current] : history
 }
+
+const istDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
+// A notification from GET /api/notifications, as an alert list item. Its URL id is "n" + the server id.
+export function serverAlert(notification) {
+  return {
+    id: 'n' + notification.id,
+    date: istDay.format(new Date(notification.createdAt)),
+    created: notification.createdAt,
+    server: notification,
+  }
+}

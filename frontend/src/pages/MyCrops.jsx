@@ -7,19 +7,30 @@ import CropArt from '../components/CropArt'
 import { Button, Field } from '../components/Controls'
 
 function Editor({ mode, close, removal }) {
-  const { t, farm, updateFarm, notify, lang } = useFarm()
+  const { t, farm, updateFarm, lang, saveLocation, addPlanting, changeSowing, removePlanting } =
+    useFarm()
   const [place, choose] = useState(farm.place)
   const [sowing, setSowing] = useState(removal?.sowing || '')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const dialog = useRef(null)
   useEffect(() => {
     const el = dialog.current
     el.showModal()
     return () => el.close()
   }, [])
-  function save(changes, key) {
-    notify(key)
-    updateFarm({ ...changes, done: [], date: null })
+  // Saves to the server; the dialog stays open if that fails.
+  async function save(action) {
+    if (busy) {
+      return
+    }
+    setBusy(true)
+    const saved = await action()
+    setBusy(false)
+    if (!saved) {
+      return
+    }
+    updateFarm({ done: [], date: null })
     close()
   }
   return (
@@ -31,10 +42,13 @@ function Editor({ mode, close, removal }) {
         </button>
       </div>
       {mode === 'changePlace' && (
-        <LocationStep place={place} choose={choose} next={() => save({ place }, 'saved')} />
+        <LocationStep place={place} choose={choose} next={() => save(() => saveLocation(place, 'saved'))} />
       )}
       {mode === 'add' && (
-        <CropStep plantings={farm.plantings} change={(plantings) => save({ plantings }, 'added')} />
+        <CropStep
+          plantings={farm.plantings}
+          change={(plantings) => save(() => addPlanting(plantings.at(-1), 'added'))}
+        />
       )}
       {mode === 'editSowing' && (
         <form
@@ -53,14 +67,10 @@ function Editor({ mode, close, removal }) {
               setError('duplicate')
               return
             }
-            save(
-              {
-                plantings: farm.plantings.map((p) =>
-                  p.type === removal.type && p.sowing === removal.sowing ? { ...p, sowing } : p,
-                ),
-              },
-              'plantingSaved',
-            )
+            if (sowing === removal.sowing) {
+              return close()
+            }
+            save(() => changeSowing(removal, sowing, 'plantingSaved'))
           }}
         >
           <p>{cropName(removal.type, t)}</p>
@@ -80,7 +90,9 @@ function Editor({ mode, close, removal }) {
             <Button variant="secondary" onClick={close}>
               {t.cancel}
             </Button>
-            <Button type="submit">{t.saveChanges}</Button>
+            <Button type="submit" busy={busy}>
+              {t.saveChanges}
+            </Button>
           </div>
         </form>
       )}
@@ -95,16 +107,8 @@ function Editor({ mode, close, removal }) {
             </Button>
             <Button
               variant="danger"
-              onClick={() =>
-                save(
-                  {
-                    plantings: farm.plantings.filter(
-                      (p) => p.type !== removal.type || p.sowing !== removal.sowing,
-                    ),
-                  },
-                  'removed',
-                )
-              }
+              busy={busy}
+              onClick={() => save(() => removePlanting(removal, 'removed'))}
             >
               {t.remove}
             </Button>
@@ -181,7 +185,7 @@ export default function MyCrops({ list }) {
           const [start, end] = window || [0, 0]
           const scale = Math.max((end + 4) * 7, days + 1)
           return (
-            <article className="panel crop-record" key={type + sowing}>
+            <article className="panel crop-record" key={c.id ?? type + sowing}>
               <div className="line">
                 <CropArt type={type} />
                 <div>

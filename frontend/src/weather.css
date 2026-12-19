@@ -268,3 +268,16 @@
 .crop-record .line .crop-edit:has(svg:only-child) {
   color: var(--action);
 }
+
+.alert-tools {
+  display: flex;
+  justify-content: flex-end;
+  padding-bottom: 8px;
+}
+.advice {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding-left: 22px;
+  list-style: disc;
+}

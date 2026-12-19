@@ -100,7 +100,7 @@ function ForecastPreview() {
 }
 
 export default function Landing() {
-  const { t, openFarm, lang, changeLanguage } = useFarm()
+  const { t, startDemo, lang, changeLanguage } = useFarm()
   const [category, setCategory] = useState('allCrops')
   const [catalogOpen, setCatalogOpen] = useState(false)
   const catalog = category === 'allCrops' ? crops : groups[category]
@@ -122,7 +122,7 @@ export default function Landing() {
             <p>{t.lead}</p>
             <div className="actions">
               {signup}
-              <button className="cta outline-btn" onClick={() => openFarm('demo')}>
+              <button className="cta outline-btn" onClick={startDemo}>
                 <FarmIcon />
                 {t.demo}
               </button>

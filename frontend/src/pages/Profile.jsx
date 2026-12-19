@@ -1,16 +1,16 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BellIcon, SignOutIcon, SnowflakeIcon } from '@phosphor-icons/react'
 import { useFarm } from '../context'
 import { Button, CheckField } from '../components/Controls'
 import { LocationControl } from './MyCrops'
-import { demoFarm } from '../farm'
 import { indiaDate } from '../weather'
 
 export default function Profile() {
-  const { t, farm, username, updateFarm, notify, logout } = useFarm()
+  const { t, farm, username, updateFarm, notify, logout, resetDemo } = useFarm()
   const navigate = useNavigate()
   const reset = useRef(null)
+  const [resetting, setResetting] = useState(false)
   async function enable() {
     if (!('Notification' in window)) return notify('notificationsUnavailable')
     try {
@@ -61,7 +61,7 @@ export default function Profile() {
     <div className="profile-grid">
       <section className="panel settings">
         <h2>{username}</h2>
-        <p>{farm.email || t.demoFarm}</p>
+        <p>{farm.demo ? t.demoFarm : farm.email}</p>
         <LocationControl />
         <CheckField
           checked={!!farm.autoplay}
@@ -103,18 +103,14 @@ export default function Profile() {
               </Button>
               <Button
                 variant="danger"
-                onClick={() => {
-                  updateFarm({
-                    ...demoFarm(),
-                    place: null,
-                    history: [],
-                    read: [],
-                    checklists: {},
-                    done: [],
-                    date: null,
-                  })
-                  reset.current.close()
-                  notify('resetDone')
+                busy={resetting}
+                onClick={async () => {
+                  setResetting(true)
+                  const done = await resetDemo('resetDone')
+                  setResetting(false)
+                  if (done) {
+                    reset.current.close()
+                  }
                 }}
               >
                 {t.resetDemo}

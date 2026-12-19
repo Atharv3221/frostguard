@@ -32,8 +32,10 @@ export default function useWeather(place) {
     getWeather(cell, day, controller.signal)
       .then((data) => {
         if (!active) return
-        setResult({ ...data, key, source: 'live' })
-        refresh = setTimeout(() => setAttempt((a) => a + 1), Math.max(1000, data.time + ttl - Date.now()))
+        setResult({ ...data, key, source: data.stale ? 'stale' : 'live' })
+        // A stale copy means Open-Meteo is failing, so wait a while before asking again.
+        const wait = data.stale ? 5 * 60 * 1000 : Math.max(60 * 1000, data.time + ttl - Date.now())
+        refresh = setTimeout(() => setAttempt((a) => a + 1), wait)
       })
       .catch(() => {
         const saved = cachedWeather(cell)

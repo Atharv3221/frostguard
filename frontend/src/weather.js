@@ -1,4 +1,5 @@
 import { sampleNights } from './farm.js'
+import { api } from './api.js'
 
 export const ttl = 4 * 60 * 60 * 1000
 export const indiaDate = () =>
@@ -15,8 +16,12 @@ export function shiftDate(day, offset) {
   return date.toISOString().slice(0, 10)
 }
 
+// Same thresholds as the backend's frost engine: its ALERT is 'high' and WATCH is 'medium'.
+// High: 2°C or below, or 4°C or below on a clear, calm night or with wind of 3 m/s or more.
 export function risk(min, cloud, wind) {
-  if (min <= 2 || (min <= 4 && cloud < 20 && wind < 2)) return 'high'
+  if (min <= 2 || (min <= 4 && (wind >= 3 || (cloud < 20 && wind < 2)))) {
+    return 'high'
+  }
   return min <= 4 ? 'medium' : 'low'
 }
 
@@ -41,25 +46,20 @@ export function samples(day) {
   ].map((night, i) => ({ ...night, date: shiftDate(day, i - 7), hour: 5 }))
 }
 
-// Each night is assigned to its evening date. Wind and clouds describe the coldest hour.
-export function overnight(hourly, day) {
-  const byTime = new Map(hourly.time.map((time, i) => [time, i]))
+// Turns the nights from GET /api/forecast into the ten nights the screens use:
+// seven past nights, tonight, then two more. Each night keeps its evening date.
+// Wind and cloud cover are the backend's averages for the night (6 pm to 8 am).
+export function fromForecast(nights, day) {
+  const byDate = new Map((nights || []).map((night) => [night.date, night]))
   return Array.from({ length: 10 }, (_, i) => {
     const date = shiftDate(day, i - 7)
-    let coldest
-    for (let h = 18; h <= 31; h++) {
-      const hour = h % 24
-      const at = shiftDate(date, h >= 24 ? 1 : 0) + 'T' + String(hour).padStart(2, '0') + ':00'
-      const index = byTime.get(at)
-      const min = hourly.temperature_2m[index],
-        cloud = hourly.cloud_cover[index],
-        wind = hourly.wind_speed_10m[index]
-      if (![min, cloud, wind].every(Number.isFinite) || cloud < 0 || cloud > 100 || wind < 0)
-        throw new Error('Incomplete hourly forecast')
-      if (!coldest || min < coldest.min)
-        coldest = { date, hour, min, cloud, wind, level: risk(min, cloud, wind) }
+    const night = byDate.get(date)
+    const hour = Number(night?.coldestAt?.slice(11, 13))
+    const [min, cloud, wind] = [night?.minTempC, night?.avgCloudPct, night?.avgWindMs]
+    if (![min, cloud, wind, hour].every(Number.isFinite) || cloud < 0 || cloud > 100 || wind < 0) {
+      throw new Error('Incomplete forecast')
     }
-    return coldest
+    return { date, hour, min, cloud, wind, level: risk(min, cloud, wind) }
   })
 }
 
@@ -92,19 +92,16 @@ export async function getWeather(cell, day, signal) {
   const cached = cachedWeather(cell)
   if (cached?.day === day && Date.now() - cached.time < ttl && cached.time <= Date.now()) return cached
   const [latitude, longitude] = cell.split('_')
-  const params = new URLSearchParams({
-    latitude,
-    longitude,
-    timezone: 'Asia/Kolkata',
-    start_date: shiftDate(day, -7),
-    end_date: shiftDate(day, 3),
-    hourly: 'temperature_2m,cloud_cover,wind_speed_10m',
-    wind_speed_unit: 'ms',
-  })
-  const response = await fetch('https://api.open-meteo.com/v1/forecast?' + params, { signal })
-  if (!response.ok) throw new Error('Forecast unavailable')
-  const { hourly } = await response.json()
-  const data = { day, time: Date.now(), nights: overnight(hourly, day) }
+  const forecast = await api.forecast(latitude, longitude, signal)
+  const fetched = Date.parse(forecast.fetchedAt)
+  const data = {
+    day,
+    // when the backend got the data from Open-Meteo; it caches forecasts too
+    time: Math.min(Number.isFinite(fetched) ? fetched : Date.now(), Date.now()),
+    // the backend could not reach Open-Meteo and sent an older copy
+    stale: forecast.stale === true,
+    nights: fromForecast(forecast.nights, day),
+  }
   if (signal.aborted) throw new Error('Forecast cancelled')
   try {
     localStorage.setItem(key, JSON.stringify(data))
