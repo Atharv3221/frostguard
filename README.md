@@ -453,6 +453,6 @@ This project is licensed under the **[MIT License](./LICENSE)** — © 2026 [Ath
 
 <div align="center">
 
-**[Live App](https://frostguard-web-8i5idd.amplify.app/)** · **[Demo Video](https://youtu.be/W8K3HHxxVog)** · **[DEV.to Post](https://dev.to/lidiya_26_01/how-we-built-frostguard-crop-aware-frost-alerts-for-farmers-using-react-spring-boot-aws-4elg)** · **[GitHub Repository](https://github.com/Atharv3221/frostguard)** · **[API Docs](./docs/API.md)**
+**[Live App](https://frostguard-web-8i5idd.amplify.app/)** · **[Demo Video](https://www.youtube.com/watch?v=W8K3HHxxVog)** · **[DEV.to Post](https://dev.to/lidiya_26_01/how-we-built-frostguard-crop-aware-frost-alerts-for-farmers-using-react-spring-boot-aws-4elg)** · **[GitHub Repository](https://github.com/Atharv3221/frostguard)** · **[API Docs](./docs/API.md)**
 
 </div>
