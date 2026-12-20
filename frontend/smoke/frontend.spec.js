@@ -221,7 +221,8 @@ test('accessibility checks pass on public and farmer pages in both themes', asyn
     ).toEqual([])
   }
   for (const theme of ['light', 'dark']) {
-    await page.locator('.theme select').selectOption(theme)
+    await page.locator('.theme').click()
+    await page.locator(`.picker-menu [data-value="${theme}"]`).click()
     for (const [path, width] of [
       ['/', 1366],
       ['/login', 360],
@@ -233,7 +234,8 @@ test('accessibility checks pass on public and farmer pages in both themes', asyn
   }
   await demo(page)
   for (const theme of ['light', 'dark']) {
-    await page.locator('.theme select').selectOption(theme)
+    await page.locator('.theme').click()
+    await page.locator(`.picker-menu [data-value="${theme}"]`).click()
     for (const route of tabs) await check('/' + route)
   }
 })
@@ -466,14 +468,16 @@ test('test notifications handle denial and deep-link to the alert when enabled',
   expect(new URL(notice.options.data.url, page.url()).href).toBe(page.url())
 })
 
-for (const language of ['en', 'hi', 'mr', 'pa']) {
+for (const language of ['en', 'hi']) {
   test(`all public and farmer pages fit at phone, tablet, and desktop widths in ${language}`, async ({
     page,
   }) => {
     await demo(page)
-    await page.locator('.picker select').first().selectOption(language)
+    await page.locator('.picker').first().click()
+    await page.locator(`.picker-menu [data-value="${language}"]`).click()
     for (const theme of ['dark', 'light']) {
-      await page.locator('.theme select').selectOption(theme)
+      await page.locator('.theme').click()
+      await page.locator(`.picker-menu [data-value="${theme}"]`).click()
       for (const width of [320, 768, 1366]) {
         await page.setViewportSize({ width, height: 820 })
         for (const path of ['/', '/login', '/signup', ...tabs.map((route) => '/' + route), '/unknown']) {

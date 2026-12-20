@@ -32,8 +32,6 @@ const icons = [
 const samples = [
   ['en', 'Frost is likely tonight.'],
   ['hi', 'आज रात पाला पड़ सकता है।'],
-  ['mr', 'आज रात्री दंव पडू शकते.'],
-  ['pa', 'ਅੱਜ ਰਾਤ ਕੋਰਾ ਪੈ ਸਕਦਾ ਹੈ।'],
 ]
 
 function WeatherSample({ level, place }) {

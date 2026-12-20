@@ -2,14 +2,13 @@
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/bricolage-grotesque";
 @import "@fontsource-variable/noto-sans-devanagari";
-@import "@fontsource-variable/noto-sans-gurmukhi";
 @import "./app.css";
 @import "./weather.css";
 @import "./catalog.css";
 @import "./editorial.css";
 
 @theme {
-  --font-sans: "DM Sans Variable", "Noto Sans Devanagari Variable", "Noto Sans Gurmukhi Variable", sans-serif;
+  --font-sans: "DM Sans Variable", "Noto Sans Devanagari Variable", sans-serif;
   --radius-control: 0.75rem;
   --radius-panel: 1.5rem;
   --text-heading: clamp(2rem, 4vw, 3.25rem);
@@ -86,7 +85,7 @@
     outline-offset: 3px;
   }
   :is(h1, h2, h3):lang(en) { letter-spacing: -0.035em; }
-  :is(:lang(hi), :lang(mr), :lang(pa)) { line-height: 1.6; }
+  :lang(hi) { line-height: 1.6; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation: none !important;

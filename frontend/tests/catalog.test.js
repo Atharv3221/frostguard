@@ -9,9 +9,9 @@ import { indiaDate, samples } from '../src/weather.js'
 const locale = (code) =>
   JSON.parse(readFileSync(new URL('../src/locales/' + code + '.json', import.meta.url), 'utf8'))
 
-test('all four locale files cover the same labels and every catalog crop', () => {
+test('both locale files cover the same labels and every catalog crop', () => {
   const english = Object.keys(locale('en')).sort()
-  for (const code of ['en', 'hi', 'mr', 'pa']) {
+  for (const code of ['en', 'hi']) {
     const words = locale(code)
     assert.deepEqual(Object.keys(words).sort(), english, code)
     for (const crop of crops) assert.ok(words[crop]?.trim(), code + ': ' + crop)

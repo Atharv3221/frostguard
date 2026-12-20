@@ -44,8 +44,8 @@ test('backend nights map to seven past nights, tonight and two more, across midn
 
 test('API payloads use the backend field names and the default place without a location', () => {
   const place = { name: 'Karnal, Haryana', lat: 29.69, lon: 76.99 }
-  assert.deepEqual(preferencesBody('pa', place), {
-    language: 'PA',
+  assert.deepEqual(preferencesBody('hi', place), {
+    language: 'HI',
     latitude: 29.69,
     longitude: 76.99,
     locationName: 'Karnal, Haryana',
