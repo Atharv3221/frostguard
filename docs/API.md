@@ -1,9 +1,12 @@
 # FrostGuard Backend API
 
-The backend is a Spring Boot app in `backend/`. All endpoints are under `/api` and use JSON.
+**[← Back to README](../README.md)** · **[Live App](https://frostguard-web-8i5idd.amplify.app/)** · **[Frontend Guide](../frontend/README.md)** · **[Farmer Experience Plan](../frontend/docs/README.md)**
 
-- Base URL (local): `http://localhost:8080` (change with the `PORT` env var)
-- CORS: only the origins in `CORS_ALLOWED_ORIGINS` are allowed (default `http://localhost:5173`)
+The backend is a Spring Boot 4.2 (Java 21) REST API in `backend/`. All endpoints are under `/api` and exchange JSON.
+
+- **Base URL (local):** `http://localhost:8080` (configurable via `PORT`)
+- **CORS:** only origins listed in `CORS_ALLOWED_ORIGINS` are allowed (default `http://localhost:5173`)
+- **Contents:** [Endpoints](#endpoints-at-a-glance) · [Authentication](#authentication) · [Forecast](#forecast) · [Crops](#crops) · [Preferences](#preferences) · [Notifications](#notifications) · [Errors](#errors) · [Frost Alert Job](#frost-alert-job) · [Configuration](#configuration)
 
 ## Endpoints at a glance
 
@@ -90,7 +93,7 @@ Errors: `400` blank fields, `401` wrong email or password (the message does not 
 
 No request body. Returns a token for the built-in demo user (`demo@frostguard.app`, named **Demo User**). `backend/src/main/resources/data.sql` creates it on every startup if it is missing, so it exists in any database the backend points at. Its password is the hash of a secret that was thrown away, so no one can log in to it with `/api/auth/login`.
 
-The demo account is shared and read-only: it can't add crops (`POST /api/crops`) or save preferences (`PUT /api/preferences`); both return `403`. The app keeps the demo farm on the device and uses `POST /api/crops/evaluate` to get live frost risk for its crops. On startup, `data.sql` renames an older demo user to **Demo User**, and the backend deletes any crops older versions saved for it.
+The demo account is shared and read-only: it can't add crops (`POST /api/crops`) or save preferences (`PUT /api/preferences`); both return `403`. The app keeps the demo farm on the device and uses `POST /api/crops/evaluate` to get live frost risk for its crops. On every startup, `backend/src/main/resources/data.sql` ensures the demo user and its default `EN` preferences exist idempotently.
 
 Response `200 OK`: same shape as signup.
 
@@ -121,7 +124,7 @@ Returns the last 7 nights, tonight, and the next 2 nights for a location, based 
 
 How it works:
 
-- The location is snapped to a grid of 0.05° (about 5 km). Everyone in the same cell shares one forecast.
+- The location is snapped to a grid of 0.05° (about 5.5 km). Everyone in the same cell shares one forecast.
 - Forecasts are cached in memory per cell for 4 hours (`frostguard.forecast.cache-hours`) and rebuilt at the start of each new day.
 - A "night" runs from 18:00 to 08:00 the next morning, in local time (`frostguard.timezone`, default `Asia/Kolkata`). A night with fewer than 10 hours of temperature data is left out.
 
@@ -453,29 +456,30 @@ Validation errors (`400`) add an `errors` object with one message per field:
 
 ## Frost alert job
 
-This is not an endpoint, but it is where notifications come from.
+This is not an endpoint, but it is where notifications come from. `@EnableScheduling` is enabled on `FrostguardApplication`.
 
-- It runs every day at 14:30 local time (`frostguard.alert.cron`, `frostguard.timezone`).
-- For each crop, it gets tonight's forecast, works out the crop's growth stage from its sowing date, and decides the risk.
-- It creates a notification when the risk is `WATCH` (frost possible, minimum at or below 4 °C) or `ALERT` (frost likely, a clear, calm night at or below 4 °C, any night at or below 2 °C, or a windy cold wave).
-- Crops at a stage frost can't hurt (for example wheat before flowering) get no alert.
-- It creates at most one notification per crop per day, even if the job runs twice.
-
-## Not built yet
-
-- **Editing a crop:** crops can be added and deleted, but not changed. To fix a crop, delete it and add it again.
-- **Crop status:** the alert job doesn't set `status` yet, so it is always `null`.
-- **Scheduling:** `@EnableScheduling` is missing from the app, so the frost alert job doesn't run yet.
+- Runs every day at **14:30 IST** (`frostguard.alert.cron=0 30 14 * * *`, `frostguard.timezone=Asia/Kolkata`).
+- For each saved crop, fetches tonight's forecast (sharing the 4-hour 5.5 km grid cache), works out the crop's growth stage from its sowing date, and evaluates risk.
+- Creates a notification when the risk is `WATCH` (frost possible, minimum `≤ 4.0°C`) or `ALERT` (clear calm night `≤ 4.0°C`, any night `≤ 2.0°C`, or windy cold wave `≤ 4.0°C` with wind `≥ 3.0 m/s`).
+- Crops at a `NOT_SENSITIVE` stage (for example wheat before heading) get no alert.
+- Creates at most one notification per crop per day, even if the job runs twice.
 
 ## Configuration
 
-These are set through environment variables in `backend/src/main/resources/application.properties`:
+Configured via environment variables and defaults in `backend/src/main/resources/application.properties`:
 
-| Env var | Default | Purpose |
-|---|---|---|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/frostguard` | Postgres connection |
-| `DB_USERNAME` | — (required) | Postgres user |
-| `DB_PASSWORD` | — (required) | Postgres password |
-| `JWT_TOKEN` | — (required, at least 32 bytes) | Secret used to sign tokens |
-| `PORT` | `8080` | HTTP port |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated list of allowed frontend origins |
+| Env var / property | Default | Purpose |
+| --- | --- | --- |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/frostguard` | PostgreSQL JDBC URL |
+| `DB_USERNAME` | — (required) | PostgreSQL user |
+| `DB_PASSWORD` | — (required) | PostgreSQL password |
+| `JWT_TOKEN` | — (required, min 32 bytes) | HS256 secret used to sign JWTs |
+| `PORT` | `8080` | HTTP server port |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated allowed frontend origins |
+| `AWS_REGION` | `ap-south-1` | AWS region for Translate, Polly & S3 |
+| `AUDIO_BUCKET` | *(empty)* | Amazon S3 bucket for generated voice clips |
+| `openmeteo.base-url` | `https://api.open-meteo.com/v1/forecast` | Upstream Open-Meteo forecast endpoint |
+| `frostguard.alert.cron` | `0 30 14 * * *` | Daily frost check schedule (14:30) |
+| `frostguard.timezone` | `Asia/Kolkata` | Time zone for night windows and scheduling |
+| `frostguard.forecast.cache-hours` | `4` | In-memory forecast cache TTL per 0.05° grid cell |
+| `frostguard.jwt.expiry-hours` | `168` | JWT lifetime (7 days) |
