@@ -360,7 +360,7 @@ npm run preview
 When hosting the frontend separately (e.g., AWS Amplify):
 - Set `VITE_API_URL` at build time to your backend origin.
 - Add the deployed frontend origin (such as `https://frostguard-web-8i5idd.amplify.app`) to the backend's `CORS_ALLOWED_ORIGINS`.
-- Configure a SPA rewrite rule so direct navigation to routes like `/alerts/sample` serves `index.html`.
+- No SPA rewrite rule is needed: the app uses hash routes such as `/#/alerts/sample`. Old path links such as `/alerts/sample` redirect to their hash route when the host serves `index.html` for them.
 - Serve over HTTPS so the service worker, PWA install prompt, and offline cache work properly.
 
 ---

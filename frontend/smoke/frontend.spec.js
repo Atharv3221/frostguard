@@ -5,7 +5,7 @@ import { indiaDate, shiftDate } from '../src/weather.js'
 
 const tabs = ['home', 'forecast', 'crops', 'alerts', 'profile']
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-const tab = (page, route) => page.locator(`.tabs a[href="/${route}"]`)
+const tab = (page, route) => page.locator(`.tabs a[href="#/${route}"]`)
 const weatherUrl = '**/api/forecast?**'
 
 // Tonight is 2°C under a clear, calm sky; the next nights are a degree warmer each.
@@ -166,7 +166,7 @@ const test = base.extend({
 async function demo(page) {
   await page.goto('/')
   await button(page, 'Try demo farm').click()
-  await expect(page).toHaveURL(/\/home$/)
+  await expect(page).toHaveURL(/\/#\/home$/)
 }
 
 async function place(page, name = 'Kheri') {
@@ -248,7 +248,7 @@ test('homepage skip link and forecast controls work with reduced motion', async 
   await page.keyboard.press('Enter')
   await expect(page.locator('#main-content')).toBeFocused()
   await page.getByRole('link', { name: 'See a sample forecast' }).click()
-  await expect(page).toHaveURL(/#forecast-preview$/)
+  await expect(page.locator('#forecast-preview')).toBeInViewport()
   await page.locator('.night-picker button').last().click()
   await expect(page.locator('.field-notes')).toContainText('No frost expected in this sample.')
   await expect(page.locator('.photograph')).not.toHaveAttribute('style', /transform|opacity/)
@@ -257,7 +257,7 @@ test('homepage skip link and forecast controls work with reduced motion', async 
 
 test('signup, catalog and custom crops, validation and return login', async ({ page, backend }) => {
   await page.goto('/crops')
-  await expect(page).toHaveURL(/\/login$/)
+  await expect(page).toHaveURL(/\/#\/login$/)
   await page.goto('/signup')
   await button(page, 'Use my location').click()
   await expect(page.locator('.error')).toBeVisible()
