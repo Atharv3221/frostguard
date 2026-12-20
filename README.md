@@ -5,6 +5,7 @@
 **Crop-aware frost warnings for farmers — delivered the evening before, in your own language.**
 
 [![Live App](https://img.shields.io/badge/Live%20App-AWS%20Amplify-31652E?style=for-the-badge&logo=awsamplify&logoColor=white)](https://frostguard-web-8i5idd.amplify.app/)
+[![AWS](https://img.shields.io/badge/AWS-ap--south--1-FF9900?style=for-the-badge&logo=amazonwebservices&logoColor=white)](#aws-services-used)
 [![Frontend](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=101C13)](./frontend)
 [![Backend](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](./backend)
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](./backend/pom.xml)
@@ -73,7 +74,7 @@ FrostGuard helps farmers answer three questions before dark:
 - **Automated Daily Checks** — Runs a scheduled Spring Boot job daily at `14:30 IST` (`frostguard.alert.cron`, `Asia/Kolkata`), creating at most one alert per crop per day when risk reaches `WATCH` or `ALERT`.
 - **Multilingual Farmer Experience** — Full UI in **English (`en`)** and **हिंदी (`hi`)**.
 - **Localized Alerts & Neural Voice Clips** — Translates alerts from English to **Hindi** with **Amazon Translate** and synthesizes spoken MP3 clips using **Amazon Polly** (voice: **Kajal**), stored in **Amazon S3** and served via 10-minute presigned URLs (with automatic fallback to browser speech synthesis and persistent text transcripts).
-- **Offline-First PWA** — Includes a web app manifest, install prompt, service worker with content-hashed asset caching, and a 4-hour local forecast cache with stale-data warnings when offline.
+- **Installable PWA with Cached Forecasts** — Includes a web app manifest, install prompt, service worker for caching the app shell, and a 4-hour local forecast cache with stale-data warnings when the network drops.
 - **18-Crop Illustrated Winter Catalog** — Covers grains (`wheat`, `barley`, `oats`), pulses (`chickpea`, `pea`, `lentil`), oilseeds (`mustard`, `linseed`, `safflower`), and winter vegetables (`potato`, `tomato`, `cabbage`, `cauliflower`, `carrot`, `radish`, `onion`, `garlic`, `spinach`), plus custom crop entry by name.
 - **Accessible & Theme-Aware** — Responsive mobile-first layout with 5-tab mobile navigation, desktop top bar, `system` / `light` / `dark` themes (`#E5EEDA` sage / `#101C13` forest palette), variable fonts (`DM Sans`, `Bricolage Grotesque`, `Noto Sans Devanagari`), 44px touch targets, and automated Axe accessibility checks.
 - **Stateless JWT Security** — HS256 JWT authentication (7-day expiry by default), BCrypt password hashing, strict per-user data isolation, and RFC 9457 Problem Details error responses.
@@ -82,7 +83,7 @@ FrostGuard helps farmers answer three questions before dark:
 
 ## Architecture
 
-FrostGuard separates its offline-first farmer PWA from a stateless Spring Boot REST API hosted in **`ap-south-1` (Mumbai)** on AWS.
+FrostGuard separates its installable farmer PWA from a stateless Spring Boot REST API hosted in **`ap-south-1` (Mumbai)** on AWS.
 
 ### Application Architecture
 
@@ -111,7 +112,7 @@ FrostGuard separates its offline-first farmer PWA from a stateless Spring Boot R
 | **4-hour cache + stale fallback** | If Open-Meteo is temporarily unreachable, today's cached forecast is served with `stale: true` instead of failing. |
 | **Cached Polly clips + S3 presigned URLs** | Repeating phrases are served straight from S3 via 10-minute presigned links without regenerating audio in Polly. |
 | **Client-side demo isolation** | Demo users authenticate via a read-only shared account (`demo@frostguard.app`); demo crops live in `localStorage` and use `POST /api/crops/evaluate`. |
-| **Offline-first service worker** | Vite emits a content-hashed `sw.js` precaching the app shell so farmers can still check cached screens on weak rural networks. |
+| **Cached app shell service worker** | Vite emits a content-hashed `sw.js` caching the app shell so farmers can still view previously cached screens on weak rural networks. |
 | **Stateless JWT + Problem Details** | No server sessions are required; every error returns consistent RFC 9457 `application/problem+json` payloads. |
 
 ---
