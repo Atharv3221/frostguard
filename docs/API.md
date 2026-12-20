@@ -6,7 +6,7 @@ The backend is a Spring Boot 4.2 (Java 21) REST API in `backend/`. All endpoints
 
 - **Base URL (local):** `http://localhost:8080` (configurable via `PORT`)
 - **CORS:** only origins listed in `CORS_ALLOWED_ORIGINS` are allowed (default `http://localhost:5173`)
-- **Contents:** [Endpoints](#endpoints-at-a-glance) · [Authentication](#authentication) · [Forecast](#forecast) · [Crops](#crops) · [Preferences](#preferences) · [Notifications](#notifications) · [Errors](#errors) · [Frost Alert Job](#frost-alert-job) · [Not Built Yet](#not-built-yet) · [Configuration](#configuration)
+- **Contents:** [Endpoints](#endpoints-at-a-glance) · [Authentication](#authentication) · [Forecast](#forecast) · [Crops](#crops) · [Preferences](#preferences) · [Notifications](#notifications) · [Errors](#errors) · [Frost Alert Job](#frost-alert-job) · [Configuration](#configuration)
 
 ## Endpoints at a glance
 
@@ -463,11 +463,6 @@ This is not an endpoint, but it is where notifications come from. `@EnableSchedu
 - Creates a notification when the risk is `WATCH` (frost possible, minimum `≤ 4.0°C`) or `ALERT` (clear calm night `≤ 4.0°C`, any night `≤ 2.0°C`, or windy cold wave `≤ 4.0°C` with wind `≥ 3.0 m/s`).
 - Crops at a `NOT_SENSITIVE` stage (for example wheat before heading) get no alert.
 - Creates at most one notification per crop per day, even if the job runs twice.
-
-## Not built yet
-
-- **Editing a crop:** crops can be added and deleted, but not updated in place. To fix a crop, delete it and add it again.
-- **Crop status:** the alert job doesn't write `status` (`SAFE` / `WATCH` / `FROST_RISK`) yet, so it is always `null`.
 
 ## Configuration
 
