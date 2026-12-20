@@ -8,6 +8,7 @@
 }
 .forecast-grid {
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: stretch;
 }
 .weather-error,
 .source {
@@ -108,35 +109,54 @@
 .reading svg {
   display: inline;
 }
-.night-list button {
+.night-list {
+  display: flex;
+  flex-direction: column;
+}
+.past-nights {
+  grid-column: 1 / -1;
+}
+.past-nights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.night-list button,
+.past-nights button {
   display: grid;
   width: 100%;
   grid-template-columns: auto 1fr;
   gap: 8px;
   text-align: left;
-  padding: 10px;
+  padding: 12px;
   border-radius: 10px;
   border-bottom: 1px solid var(--divider);
 }
-.night-list button[aria-pressed='true'] {
-  background: var(--page);
+.past-nights button {
+  border: 1px solid var(--divider);
 }
-.night-list button > b {
+.night-list button[aria-pressed='true'],
+.past-nights button[aria-pressed='true'] {
+  background: var(--page);
+  border-color: var(--action);
+}
+.night-list button > b,
+.past-nights button > b {
   justify-self: end;
 }
-.night-list button > span:nth-child(3) {
+.night-list button > span:nth-child(3),
+.past-nights button > span:nth-child(3) {
   grid-column: 1/-1;
   justify-self: start;
 }
-.night-list small {
+.night-list small,
+.past-nights small {
   grid-column: 1/-1;
 }
 .night-list h2,
+.past-nights h2,
 .alert-list h2 {
-  margin-bottom: 10px;
-}
-.night-list > div + div {
-  margin-top: 24px;
+  margin-bottom: 12px;
 }
 .crop-toolbar {
   justify-content: space-between;

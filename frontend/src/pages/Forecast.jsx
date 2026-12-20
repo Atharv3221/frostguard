@@ -3,9 +3,6 @@ import { WindIcon, CloudIcon, ArrowsClockwiseIcon, WarningIcon } from '@phosphor
 import { RiskLabel, Button } from '../components/Controls'
 import { useFarm } from '../context'
 
-export const showsWeatherCredit = (weather) =>
-  !['loading', 'fallback', 'stale', 'demo'].includes(weather.source)
-
 export function Source() {
   const { t, lang, weather } = useFarm()
   if (weather.source === 'loading')
@@ -27,9 +24,7 @@ export function Source() {
         </Button>
       </aside>
     )
-  if (!showsWeatherCredit(weather)) {
-    return null
-  }
+  if (weather.source === 'demo') return null
   return (
     <p className="source">
       <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
@@ -187,31 +182,29 @@ export default function Forecast() {
       ? t.tonight
       : new Date(date + 'T12:00').toLocaleDateString(lang + '-IN', { day: 'numeric', month: 'short' }),
   )
+  const renderNight = (i) => {
+    const n = nights[i]
+    return (
+      <button key={n.date} aria-pressed={index === i} onClick={() => select(i)}>
+        <span>{dates[i]}</span>
+        <b>{n.min}°C</b>
+        <RiskLabel level={n.level}>{t[n.level]}</RiskLabel>
+        <small>
+          {t.wind} {n.wind} m/s · {t.cloud} {n.cloud}%
+        </small>
+      </button>
+    )
+  }
   return (
     <div className="forecast-grid">
       <Chart nights={nights} dates={dates} index={index} select={select} />
       <section className="panel night-list">
-        {[
-          [7, 8, 9],
-          [6, 5, 4, 3, 2, 1, 0],
-        ].map((group, g) => (
-          <div key={g}>
-            <h2>{g ? t.past : weather.source === 'stale' ? t.forecast : t.nights}</h2>
-            {group.map((i) => {
-              const n = nights[i]
-              return (
-                <button key={n.date} aria-pressed={index === i} onClick={() => select(i)}>
-                  <span>{dates[i]}</span>
-                  <b>{n.min}°C</b>
-                  <RiskLabel level={n.level}>{t[n.level]}</RiskLabel>
-                  <small>
-                    {t.wind} {n.wind} m/s · {t.cloud} {n.cloud}%
-                  </small>
-                </button>
-              )
-            })}
-          </div>
-        ))}
+        <h2>{weather.source === 'stale' ? t.forecast : t.nights}</h2>
+        {[7, 8, 9].map(renderNight)}
+      </section>
+      <section className="panel past-nights">
+        <h2>{t.past}</h2>
+        <div className="past-nights-grid">{[6, 5, 4, 3, 2, 1, 0].map(renderNight)}</div>
       </section>
     </div>
   )

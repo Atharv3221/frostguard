@@ -186,13 +186,32 @@ FrostGuard turns written frost warnings and evening action tips into spoken audi
 
 ## Tech Stack
 
-| Layer | Technologies |
+| Layer | Technologies | Purpose |
+| --- | --- | --- |
+| **Frontend** | React 19, Vite 8, Tailwind CSS v4, React Router 7 | Mobile-first farmer SPA with fast builds and route-based navigation |
+| **UI & Motion** | Phosphor Icons, GSAP, Fontsource Variable (`DM Sans`, `Bricolage Grotesque`, `Noto Sans Devanagari`) | Crisp iconography, subtle transitions, and legible English/Hindi typography |
+| **Offline & Speech Fallback** | Service Worker PWA (`sw.js`), Web App Manifest, Web Speech API | Installable offline shell, 4-hour local forecast cache, and fallback voice playback |
+| **Backend** | Java 21, Spring Boot 4.2.1, Spring WebMVC, Spring Data JPA, Bean Validation | Stateless REST API, 14:30 IST scheduled frost checks, and validated request DTOs |
+| **Security & Auth** | Spring Security, OAuth2 Resource Server (HS256 JWT), BCrypt | Stateless token auth (7-day expiry), per-user isolation, and RFC 9457 error responses |
+| **Database** | PostgreSQL (production), H2 (in-memory tests) | Stores users, preferences, crop plantings, and frost alert notifications |
+| **Weather & Geocoding** | Open-Meteo Forecast API & Place Search | Hourly weather ingestion snapped to `0.05°` (~5.5 km) grid cells and location lookup |
+| **Testing & QA** | JUnit / Spring Boot Test, Node built-in test runner (`node --test`), Playwright + `@axe-core/playwright` | Risk engine & API tests, catalog/forecast unit tests, and automated browser accessibility checks |
+
+## AWS Services Used
+
+FrostGuard is deployed in **`ap-south-1` (Mumbai)** with zero hardcoded AWS credentials:
+
+| AWS Service | Role in FrostGuard |
 | --- | --- |
-| **Frontend** | React 19, Vite 8, Tailwind CSS v4, React Router 7, Phosphor Icons, GSAP, Fontsource Variable fonts, Web Speech API, Service Worker PWA |
-| **Backend** | Java 21, Spring Boot 4.2.1, Spring WebMVC, Spring Data JPA, Spring Security (OAuth2 Resource Server / HS256 JWT), Bean Validation |
-| **AWS Cloud & Voice** | AWS Amplify Hosting, Amazon API Gateway (HTTP API), AWS Elastic Beanstalk (EC2), Amazon VPC, Amazon RDS PostgreSQL, AWS IAM Instance Role, Amazon Translate (`en → hi`), Amazon Polly (**Kajal**), Amazon S3 (10-min presigned audio URLs) |
-| **Weather & Geocoding** | Open-Meteo Forecast API (server-side), Open-Meteo Place Search (frontend fallback) |
-| **Testing** | Node built-in test runner (`node --test`), Playwright + Axe (`@axe-core/playwright`), JUnit / Spring Boot Test |
+| **AWS Amplify Hosting** | Builds and serves the React/Vite PWA, manifest, and service worker over HTTPS at [`frostguard-web-8i5idd.amplify.app`](https://frostguard-web-8i5idd.amplify.app/). |
+| **Amazon API Gateway (HTTP API)** | Terminates HTTPS API traffic from the browser and proxies requests (with JWT headers) to the backend. |
+| **AWS Elastic Beanstalk (EC2)** | Hosts and manages the Spring Boot 4.2 (Java 21) REST API and daily `14:30 IST` alert scheduler. |
+| **Amazon VPC** | Isolates backend compute (Elastic Beanstalk) and database (RDS PostgreSQL) networking. |
+| **Amazon RDS for PostgreSQL** | Managed relational database storing accounts, language/location preferences, crops, and alerts. |
+| **AWS IAM (Instance Role)** | Grants the Elastic Beanstalk EC2 instance scoped permissions for Translate, Polly, and S3 without static access keys. |
+| **Amazon Translate** | Translates frost warnings and evening action suggestions from English to **Hindi** (`en → hi`) when alerts are created. |
+| **Amazon Polly** | Synthesizes natural-sounding MP3 voice clips in **English (`EN`)** and **Hindi (`HI`)** using the **Kajal** voice. |
+| **Amazon S3** | Stores pre-generated alert clips and cached on-demand voice clips (`voice/{lang}/...mp3`), served via **10-minute presigned URLs**. |
 
 ---
 
