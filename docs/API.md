@@ -328,7 +328,7 @@ Request:
 
 | Field | Rules |
 |---|---|
-| `language` | required, one of `EN` (English), `HI` (Hindi), `MR` (Marathi), `GU` (Gujarati), `PA` (Punjabi), in upper case |
+| `language` | required, one of `EN` (English), `HI` (Hindi), `MR` (Marathi), `PA` (Punjabi), in upper case |
 | `latitude` | optional, -90 to 90 |
 | `longitude` | optional, -180 to 180 |
 | `locationName` | optional, max 150 characters; blank is stored as `null` |
