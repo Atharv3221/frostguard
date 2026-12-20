@@ -32,7 +32,7 @@ Start the backend first (it listens on port 8080 by default). Vite forwards ever
 
 Open the local URL printed by Vite. Stop the server with Ctrl+C.
 
-Visit `/design` in development to compare themes, sample risk levels and type in English, Hindi, Marathi and Punjabi.
+Visit `/design` in development to compare themes, sample risk levels and type in English and Hindi.
 
 ## Production check
 

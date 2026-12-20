@@ -58,15 +58,13 @@ public class VoiceService {
    * Speaks the text with Polly and stores the MP3 in the audio bucket.
    *
    * @return the S3 key of the clip, or empty when the audio bucket is not configured
-   *     or Polly has no voice for the language
    */
   public Optional<String> createNotificationAudio(Long notificationId, String text, Language language) {
-    Optional<LanguageCode> voiceLanguage = voiceLanguageFor(language);
-    if (bucket.isBlank() || voiceLanguage.isEmpty()) {
+    if (bucket.isBlank()) {
       return Optional.empty();
     }
     String key = "notifications/" + notificationId + ".mp3";
-    synthesizeAndUpload(key, text, voiceLanguage.get());
+    synthesizeAndUpload(key, text, voiceLanguageFor(language));
     return Optional.of(key);
   }
 
@@ -74,17 +72,15 @@ public class VoiceService {
    * Returns a presigned link to the text spoken in the language. Clips are cached in the audio
    * bucket by language and text, so Polly is only called the first time a text is spoken.
    *
-   * @return the link, or empty when the audio bucket is not configured or Polly has no voice
-   *     for the language
+   * @return the link, or empty when the audio bucket is not configured
    */
   public Optional<String> speechUrl(String text, Language language) {
-    Optional<LanguageCode> voiceLanguage = voiceLanguageFor(language);
-    if (bucket.isBlank() || voiceLanguage.isEmpty()) {
+    if (bucket.isBlank()) {
       return Optional.empty();
     }
     String key = "voice/" + language.getCode() + "/" + sha256(text) + ".mp3";
     if (!objectExists(key)) {
-      synthesizeAndUpload(key, text, voiceLanguage.get());
+      synthesizeAndUpload(key, text, voiceLanguageFor(language));
     }
     return Optional.of(presignedAudioUrl(key));
   }
@@ -136,11 +132,10 @@ public class VoiceService {
     }
   }
 
-  private static Optional<LanguageCode> voiceLanguageFor(Language language) {
+  private static LanguageCode voiceLanguageFor(Language language) {
     return switch (language) {
-      case EN -> Optional.of(LanguageCode.EN_IN);
-      case HI, MR -> Optional.of(LanguageCode.HI_IN);
-      case PA -> Optional.empty();
+      case EN -> LanguageCode.EN_IN;
+      case HI -> LanguageCode.HI_IN;
     };
   }
 }

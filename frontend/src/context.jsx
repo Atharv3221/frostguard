@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { CheckCircleIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import en from './locales/en.json'
 import hi from './locales/hi.json'
-import pa from './locales/pa.json'
-import mr from './locales/mr.json'
 import { demoFarm } from './farm'
 import useWeather from './useWeather'
 import { forecastAlert } from './alerts'
@@ -20,8 +18,8 @@ import {
   toPlanting,
 } from './api'
 
-export const languages = { en: 'English', hi: 'हिंदी', mr: 'मराठी', pa: 'ਪੰਜਾਬੀ' }
-export const words = { en, hi, mr, pa }
+export const languages = { en: 'English', hi: 'हिंदी' }
+export const words = { en, hi }
 const Context = createContext(null)
 export const useFarm = () => useContext(Context)
 const errorToasts = new Set(['storageErr', 'serverErr', 'sessionEnded'])

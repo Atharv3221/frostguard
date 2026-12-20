@@ -43,12 +43,12 @@ class VoiceServiceTest {
   private final S3Presigner s3Presigner = mock(S3Presigner.class);
 
   @Test
-  void marathiAlertIsSpokenByKajalAndStoredUnderTheNotificationId() {
+  void hindiAlertIsSpokenByKajalAndStoredUnderTheNotificationId() {
     when(pollyClient.synthesizeSpeechAsBytes(any(SynthesizeSpeechRequest.class))).thenReturn(
         ResponseBytes.fromByteArray(SynthesizeSpeechResponse.builder().build(), new byte[] {1, 2}));
     VoiceService voiceService = new VoiceService(pollyClient, s3Client, s3Presigner, "audio-bucket");
 
-    Optional<String> key = voiceService.createNotificationAudio(7L, "Frost tonight", Language.MR);
+    Optional<String> key = voiceService.createNotificationAudio(7L, "Frost tonight", Language.HI);
 
     assertEquals(Optional.of("notifications/7.mp3"), key);
     ArgumentCaptor<SynthesizeSpeechRequest> speech =
@@ -61,14 +61,6 @@ class VoiceServiceTest {
     verify(s3Client).putObject(upload.capture(), any(RequestBody.class));
     assertEquals("audio-bucket", upload.getValue().bucket());
     assertEquals("notifications/7.mp3", upload.getValue().key());
-  }
-
-  @Test
-  void punjabiAlertHasNoAudio() {
-    VoiceService voiceService = new VoiceService(pollyClient, s3Client, s3Presigner, "audio-bucket");
-
-    assertTrue(voiceService.createNotificationAudio(7L, "Frost tonight", Language.PA).isEmpty());
-    verifyNoInteractions(pollyClient, s3Client);
   }
 
   @Test
@@ -113,14 +105,6 @@ class VoiceServiceTest {
         ArgumentCaptor.forClass(GetObjectPresignRequest.class);
     verify(s3Presigner).presignGetObject(presign.capture());
     assertEquals(HELLO_KEY, presign.getValue().getObjectRequest().key());
-  }
-
-  @Test
-  void punjabiTextHasNoSpeechUrl() {
-    VoiceService voiceService = new VoiceService(pollyClient, s3Client, s3Presigner, "audio-bucket");
-
-    assertTrue(voiceService.speechUrl("Hello", Language.PA).isEmpty());
-    verifyNoInteractions(pollyClient, s3Client, s3Presigner);
   }
 
   private void presignAnyKey() throws Exception {

@@ -24,7 +24,7 @@ public class VoiceController {
   @PostMapping
   public Map<String, String> speak(@Valid @RequestBody VoiceRequest request) {
     String url = voiceService.speechUrl(request.text(), request.language())
-        .orElseThrow(() -> new VoiceUnavailableException(request.language()));
+        .orElseThrow(VoiceUnavailableException::new);
     return Map.of("url", url);
   }
 }

@@ -71,12 +71,6 @@ class VoiceApiTest {
   }
 
   @Test
-  void punjabiHasNoVoice() throws Exception {
-    speak(demoToken(), "{\"text\":\"Frost\",\"language\":\"PA\"}").andExpect(status().isNotFound());
-    verifyNoInteractions(pollyClient, s3Client, s3Presigner);
-  }
-
-  @Test
   void loginIsRequired() throws Exception {
     mvc.perform(post("/api/voice").contentType(MediaType.APPLICATION_JSON)
             .content("{\"text\":\"Frost\",\"language\":\"EN\"}"))

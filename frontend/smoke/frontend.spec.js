@@ -466,7 +466,7 @@ test('test notifications handle denial and deep-link to the alert when enabled',
   expect(new URL(notice.options.data.url, page.url()).href).toBe(page.url())
 })
 
-for (const language of ['en', 'hi', 'mr', 'pa']) {
+for (const language of ['en', 'hi']) {
   test(`all public and farmer pages fit at phone, tablet, and desktop widths in ${language}`, async ({
     page,
   }) => {

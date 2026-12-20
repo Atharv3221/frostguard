@@ -2,9 +2,7 @@ package io.github.atharv3221.frostguard.entity;
 
 public enum Language {
   EN("en"),
-  HI("hi"),
-  MR("mr"),
-  PA("pa");
+  HI("hi");
 
   private final String code;
 

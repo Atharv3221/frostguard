@@ -16,10 +16,10 @@ public class TranslationService {
 
   /**
    * Translates English text into the given language with Amazon Translate.
-   * English, null and blank text are returned unchanged without calling AWS.
+   * Only Hindi is translated: English, null and blank text are returned unchanged without calling AWS.
    */
   public String translate(String englishText, Language language) {
-    if (language == Language.EN || englishText == null || englishText.isBlank()) {
+    if (language != Language.HI || englishText == null || englishText.isBlank()) {
       return englishText;
     }
     TranslateTextRequest request = TranslateTextRequest.builder()
