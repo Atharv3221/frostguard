@@ -12,6 +12,7 @@ import {
   MoonIcon,
   SunIcon,
   MonitorIcon,
+  CheckIcon,
   ListIcon,
   XIcon,
   SignOutIcon,
@@ -40,10 +41,112 @@ export function Brand() {
   )
 }
 
+function PickerMenu({ label, value, options, onChange, className = '', trigger }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+  const buttonRef = useRef(null)
+  const listRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onPointerDown(e) {
+      if (!rootRef.current?.contains(e.target)) setOpen(false)
+    }
+    function onKeyDown(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setOpen(false)
+        buttonRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const selected = listRef.current?.querySelector('[aria-selected="true"]')
+    const first = listRef.current?.querySelector('[role="option"]')
+    ;(selected || first)?.focus()
+  }, [open])
+
+  function onListKeyDown(e) {
+    const items = Array.from(listRef.current?.querySelectorAll('[role="option"]') || [])
+    const index = items.indexOf(document.activeElement)
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      items[(index + 1) % items.length]?.focus()
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      items[(index - 1 + items.length) % items.length]?.focus()
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      items[0]?.focus()
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      items[items.length - 1]?.focus()
+    }
+  }
+
+  return (
+    <div className="picker-wrap" ref={rootRef}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={'picker ' + className}
+        aria-label={label}
+        title={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {trigger}
+      </button>
+      {open && (
+        <div
+          ref={listRef}
+          className="picker-menu"
+          role="listbox"
+          aria-label={label}
+          onKeyDown={onListKeyDown}
+        >
+          {options.map(({ key, text, icon: OptionIcon }) => {
+            const active = key === value
+            return (
+              <button
+                key={key}
+                type="button"
+                role="option"
+                data-value={key}
+                aria-selected={active}
+                className={active ? 'is-selected' : undefined}
+                onClick={() => {
+                  onChange(key)
+                  setOpen(false)
+                  buttonRef.current?.focus()
+                }}
+              >
+                {OptionIcon && <OptionIcon weight={active ? 'fill' : 'regular'} aria-hidden />}
+                <span>{text}</span>
+                {active && <CheckIcon className="picker-check" weight="bold" aria-hidden />}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Preferences() {
   const { t, lang, changeLanguage } = useFarm()
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || 'system')
-  const Icon = { system: MonitorIcon, light: SunIcon, dark: MoonIcon }[theme]
+  const themeIcons = { system: MonitorIcon, light: SunIcon, dark: MoonIcon }
+  const Icon = themeIcons[theme]
   function choose(value) {
     if (value === 'system') delete document.documentElement.dataset.theme
     else document.documentElement.dataset.theme = value
@@ -56,28 +159,31 @@ function Preferences() {
   }
   return (
     <>
-      <label className="picker">
-        <GlobeIcon />
-        <span>{languages[lang]}</span>
-        <CaretDownIcon />
-        <select aria-label={t.language} value={lang} onChange={(e) => changeLanguage(e.target.value)}>
-          {Object.entries(languages).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="picker theme" title={t.theme}>
-        <Icon />
-        <select aria-label={t.theme} value={theme} onChange={(e) => choose(e.target.value)}>
-          {['system', 'light', 'dark'].map((key) => (
-            <option key={key} value={key}>
-              {t[key]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <PickerMenu
+        label={t.language}
+        value={lang}
+        onChange={changeLanguage}
+        options={Object.entries(languages).map(([key, text]) => ({ key, text }))}
+        trigger={
+          <>
+            <GlobeIcon aria-hidden />
+            <span>{languages[lang]}</span>
+            <CaretDownIcon aria-hidden />
+          </>
+        }
+      />
+      <PickerMenu
+        className="theme"
+        label={t.theme}
+        value={theme}
+        onChange={choose}
+        options={['system', 'light', 'dark'].map((key) => ({
+          key,
+          text: t[key],
+          icon: themeIcons[key],
+        }))}
+        trigger={<Icon aria-hidden />}
+      />
     </>
   )
 }

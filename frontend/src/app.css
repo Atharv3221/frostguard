@@ -103,29 +103,98 @@
     position: relative;
     border-radius: 25px;
   }
+  .picker-wrap {
+    position: relative;
+    display: inline-flex;
+  }
   .picker {
     gap: 7px;
+    padding-inline: 10px;
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+  }
+  .picker:hover {
+    background: var(--page);
   }
   .picker span {
     font-size: 16px;
     font-weight: 600;
   }
-  .picker select {
-    cursor: pointer;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    opacity: 0;
-  }
-  .picker:focus-within {
+  .picker:focus-visible {
     outline: 3px solid var(--action);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
   .picker span + svg {
     width: 14px;
+    transition: transform 0.16s ease;
+  }
+  .picker[aria-expanded="true"] span + svg {
+    transform: rotate(180deg);
+  }
+  .picker-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 60;
+    min-width: 196px;
+    padding: 6px;
+    display: grid;
+    gap: 2px;
+    background: var(--surface);
+    border: 1px solid var(--divider);
+    border-radius: 16px;
+    box-shadow: 0 14px 36px #0a140c29, 0 2px 8px #0a140c14;
+  }
+  .picker-menu [role="option"] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .picker-menu [role="option"] > svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+  .picker-menu [role="option"] > span {
+    flex: 1;
+  }
+  .picker-menu [role="option"]:hover,
+  .picker-menu [role="option"]:focus-visible {
+    background: var(--page);
+    outline: none;
+  }
+  .picker-menu [role="option"].is-selected {
+    background: var(--selected);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .picker-menu [role="option"].is-selected > svg,
+  .picker-menu [role="option"] .picker-check {
+    color: var(--action);
+  }
+  .picker-menu [role="option"]:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--action);
   }
   .theme {
     background: var(--page);
+    padding-inline: 0;
+  }
+  .theme:hover {
+    background: var(--selected);
   }
   .hamburger {
     display: none;
