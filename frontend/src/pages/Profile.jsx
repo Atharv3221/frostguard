@@ -36,18 +36,19 @@ export default function Profile() {
       place: farm.place?.name,
       crops: [...new Set(farm.plantings.map((c) => c.type))],
     }
+    const path = '/alerts/' + alert.id
     updateFarm({ history: [alert, ...(farm.history || [])].slice(0, 50) })
     notify('testAlert')
     if (farm.deviceAlerts && window.Notification?.permission === 'granted') {
       try {
         const reg = await navigator.serviceWorker?.getRegistration()
-        const url = '/alerts/' + alert.id
-        if (reg?.active) await reg.showNotification(t.testAlert, { body: t.warning, data: { url } })
-        else {
+        if (reg?.active) {
+          await reg.showNotification(t.testAlert, { body: t.warning, data: { url: '/#' + path } })
+        } else {
           const item = new Notification(t.testAlert, { body: t.warning })
           item.onclick = () => {
             window.focus()
-            navigate(url)
+            navigate(path)
             item.close()
           }
         }
@@ -55,7 +56,7 @@ export default function Profile() {
         notify('notificationsUnavailable')
       }
     }
-    navigate('/alerts/' + alert.id)
+    navigate(path)
   }
   return (
     <div className="profile-grid">

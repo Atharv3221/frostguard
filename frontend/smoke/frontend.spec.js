@@ -5,7 +5,7 @@ import { indiaDate, shiftDate } from '../src/weather.js'
 
 const tabs = ['home', 'forecast', 'crops', 'alerts', 'profile']
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-const tab = (page, route) => page.locator(`.tabs a[href="/${route}"]`)
+const tab = (page, route) => page.locator(`.tabs a[href="#/${route}"]`)
 const weatherUrl = '**/api/forecast?**'
 
 // Tonight is 2°C under a clear, calm sky; the next nights are a degree warmer each.
@@ -166,7 +166,7 @@ const test = base.extend({
 async function demo(page) {
   await page.goto('/')
   await button(page, 'Try demo farm').click()
-  await expect(page).toHaveURL(/\/home$/)
+  await expect(page).toHaveURL(/\/#\/home$/)
 }
 
 async function place(page, name = 'Kheri') {
@@ -221,7 +221,8 @@ test('accessibility checks pass on public and farmer pages in both themes', asyn
     ).toEqual([])
   }
   for (const theme of ['light', 'dark']) {
-    await page.locator('.theme select').selectOption(theme)
+    await page.locator('.theme').click()
+    await page.locator(`.picker-menu [data-value="${theme}"]`).click()
     for (const [path, width] of [
       ['/', 1366],
       ['/login', 360],
@@ -233,7 +234,8 @@ test('accessibility checks pass on public and farmer pages in both themes', asyn
   }
   await demo(page)
   for (const theme of ['light', 'dark']) {
-    await page.locator('.theme select').selectOption(theme)
+    await page.locator('.theme').click()
+    await page.locator(`.picker-menu [data-value="${theme}"]`).click()
     for (const route of tabs) await check('/' + route)
   }
 })
@@ -246,7 +248,7 @@ test('homepage skip link and forecast controls work with reduced motion', async 
   await page.keyboard.press('Enter')
   await expect(page.locator('#main-content')).toBeFocused()
   await page.getByRole('link', { name: 'See a sample forecast' }).click()
-  await expect(page).toHaveURL(/#forecast-preview$/)
+  await expect(page.locator('#forecast-preview')).toBeInViewport()
   await page.locator('.night-picker button').last().click()
   await expect(page.locator('.field-notes')).toContainText('No frost expected in this sample.')
   await expect(page.locator('.photograph')).not.toHaveAttribute('style', /transform|opacity/)
@@ -255,7 +257,7 @@ test('homepage skip link and forecast controls work with reduced motion', async 
 
 test('signup, catalog and custom crops, validation and return login', async ({ page, backend }) => {
   await page.goto('/crops')
-  await expect(page).toHaveURL(/\/login$/)
+  await expect(page).toHaveURL(/\/#\/login$/)
   await page.goto('/signup')
   await button(page, 'Use my location').click()
   await expect(page.locator('.error')).toBeVisible()
@@ -466,14 +468,16 @@ test('test notifications handle denial and deep-link to the alert when enabled',
   expect(new URL(notice.options.data.url, page.url()).href).toBe(page.url())
 })
 
-for (const language of ['en', 'hi', 'mr', 'pa']) {
+for (const language of ['en', 'hi']) {
   test(`all public and farmer pages fit at phone, tablet, and desktop widths in ${language}`, async ({
     page,
   }) => {
     await demo(page)
-    await page.locator('.picker select').first().selectOption(language)
+    await page.locator('.picker').first().click()
+    await page.locator(`.picker-menu [data-value="${language}"]`).click()
     for (const theme of ['dark', 'light']) {
-      await page.locator('.theme select').selectOption(theme)
+      await page.locator('.theme').click()
+      await page.locator(`.picker-menu [data-value="${theme}"]`).click()
       for (const width of [320, 768, 1366]) {
         await page.setViewportSize({ width, height: 820 })
         for (const path of ['/', '/login', '/signup', ...tabs.map((route) => '/' + route), '/unknown']) {

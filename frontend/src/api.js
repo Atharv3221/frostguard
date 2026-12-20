@@ -93,6 +93,9 @@ export const api = {
   savePreferences: (body) => request('/api/preferences', { method: 'PUT', body }),
   notifications: () => request('/api/notifications'),
   unreadCount: () => request('/api/notifications/unread-count'),
+  notificationAudio: (id) => request('/api/notifications/' + id + '/audio'),
+  speak: (text, language) =>
+    request('/api/voice', { method: 'POST', body: { text, language: language.toUpperCase() } }),
   markRead: (id) => request('/api/notifications/' + id + '/read', { method: 'PATCH' }),
   markAllRead: () => request('/api/notifications/read-all', { method: 'PATCH' }),
 }

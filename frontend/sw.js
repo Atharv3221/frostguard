@@ -27,8 +27,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
   if (request.mode === 'navigate') {
+    const page = () => caches.open(version).then((cache) => cache.match('/index.html'))
     event.respondWith(
-      fetch(request).catch(() => caches.open(version).then((cache) => cache.match('/index.html'))),
+      fetch(request)
+        .then(async (response) => (response.status === 404 && (await page())) || response)
+        .catch(page),
     )
   } else if (shell.includes(url.pathname)) {
     event.respondWith(
@@ -40,6 +43,6 @@ self.addEventListener('fetch', (event) => {
 })
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const target = new URL(event.notification.data?.url || '/alerts', self.location.origin)
+  const target = new URL(event.notification.data?.url || '/#/alerts', self.location.origin)
   if (target.origin === self.location.origin) event.waitUntil(self.clients.openWindow(target.href))
 })

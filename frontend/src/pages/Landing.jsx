@@ -24,6 +24,7 @@ import Voice from '../components/Voice'
 import { RiskLabel } from '../components/Controls'
 import { useMotionAccent } from '../components/useMotionAccent'
 import FieldPhoto from '../components/FieldPhoto'
+import SectionLink from '../components/SectionLink'
 
 function ForecastPreview() {
   const { t, lang } = useFarm()
@@ -127,10 +128,10 @@ export default function Landing() {
                 {t.demo}
               </button>
             </div>
-            <a className="text-link preview-jump" href="#forecast-preview">
+            <SectionLink className="text-link preview-jump" section="forecast-preview">
               <ArrowDownIcon aria-hidden />
               {t.seePreview}
-            </a>
+            </SectionLink>
             <div className="languages" role="group" aria-label={t.language}>
               <TranslateIcon aria-hidden />
               {Object.entries(languages).map(([key, name]) => (

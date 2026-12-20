@@ -15,13 +15,17 @@ import {
   ListIcon,
   XIcon,
   SignOutIcon,
+  CheckIcon,
+  InfoIcon,
 } from '@phosphor-icons/react'
 import { FarmProvider, languages, useFarm } from './context'
 import Landing from './pages/Landing'
 import { Signup, Login } from './pages/Access'
 import Dashboard from './pages/Dashboard'
 import DesignSystem from './pages/DesignSystem'
+import About from './pages/About'
 import Install from './components/Install'
+import Footer from './components/Footer'
 
 const tabs = [
   ['home', HouseIcon],
@@ -40,10 +44,102 @@ export function Brand() {
   )
 }
 
+function PickerMenu({ label, value, options, onChange, trigger, className = '', title }) {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef(null)
+  const triggerRef = useRef(null)
+  const menuRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    const handleOutside = (e) => {
+      if (!wrapRef.current?.contains(e.target)) setOpen(false)
+    }
+    const handleKey = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [open])
+
+  function onMenuKeyDown(e) {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+    const items = [...(menuRef.current?.querySelectorAll('[role="option"]') || [])]
+    if (!items.length) return
+    e.preventDefault()
+    const current = items.indexOf(document.activeElement)
+    const next =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+          ? items.length - 1
+          : e.key === 'ArrowDown'
+            ? (current + 1) % items.length
+            : (current - 1 + items.length) % items.length
+    items[next]?.focus()
+  }
+
+  return (
+    <div className="picker-wrap" ref={wrapRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`picker ${className}`.trim()}
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title={title}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {trigger}
+      </button>
+      {open && (
+        <div
+          ref={menuRef}
+          className="picker-menu"
+          role="listbox"
+          aria-label={label}
+          onKeyDown={onMenuKeyDown}
+        >
+          {options.map(({ value: key, label: text, icon: OptionIcon }) => {
+            const selected = key === value
+            return (
+              <button
+                key={key}
+                type="button"
+                role="option"
+                data-value={key}
+                aria-selected={selected}
+                onClick={() => {
+                  onChange(key)
+                  setOpen(false)
+                  triggerRef.current?.focus()
+                }}
+              >
+                {OptionIcon && <OptionIcon aria-hidden />}
+                <span>{text}</span>
+                {selected && <CheckIcon className="picker-check" weight="bold" aria-hidden />}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Preferences() {
   const { t, lang, changeLanguage } = useFarm()
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || 'system')
-  const Icon = { system: MonitorIcon, light: SunIcon, dark: MoonIcon }[theme]
+  const themeIcons = { system: MonitorIcon, light: SunIcon, dark: MoonIcon }
+  const Icon = themeIcons[theme]
   function choose(value) {
     if (value === 'system') delete document.documentElement.dataset.theme
     else document.documentElement.dataset.theme = value
@@ -56,28 +152,32 @@ function Preferences() {
   }
   return (
     <>
-      <label className="picker">
-        <GlobeIcon />
-        <span>{languages[lang]}</span>
-        <CaretDownIcon />
-        <select aria-label={t.language} value={lang} onChange={(e) => changeLanguage(e.target.value)}>
-          {Object.entries(languages).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="picker theme" title={t.theme}>
-        <Icon />
-        <select aria-label={t.theme} value={theme} onChange={(e) => choose(e.target.value)}>
-          {['system', 'light', 'dark'].map((key) => (
-            <option key={key} value={key}>
-              {t[key]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <PickerMenu
+        label={t.language}
+        value={lang}
+        onChange={changeLanguage}
+        options={Object.entries(languages).map(([key, label]) => ({ value: key, label }))}
+        trigger={
+          <>
+            <GlobeIcon aria-hidden />
+            <span>{languages[lang]}</span>
+            <CaretDownIcon aria-hidden />
+          </>
+        }
+      />
+      <PickerMenu
+        className="theme"
+        label={t.theme}
+        title={t.theme}
+        value={theme}
+        onChange={choose}
+        options={['system', 'light', 'dark'].map((key) => ({
+          value: key,
+          label: t[key],
+          icon: themeIcons[key],
+        }))}
+        trigger={<Icon aria-hidden />}
+      />
     </>
   )
 }
@@ -131,7 +231,12 @@ function Header({ inside }) {
             ))}
           </nav>
         ) : (
-          pathname === '/' && <nav className="site-nav">{links}</nav>
+          pathname === '/' && (
+            <nav className="site-nav">
+              {links}
+              <Link to="/about">{t.about}</Link>
+            </nav>
+          )
         )}
         <div className="tools">
           <Preferences />
@@ -175,6 +280,10 @@ function Header({ inside }) {
                   <PlantIcon />
                   {t.crops}
                 </Link>
+                <Link to="/about">
+                  <InfoIcon />
+                  {t.about}
+                </Link>
                 <button onClick={logout}>
                   <SignOutIcon />
                   {t.logout}
@@ -184,6 +293,7 @@ function Header({ inside }) {
               <>
                 {pathname === '/' && links}
                 {farm && <Link to="/home">{t.home}</Link>}
+                <Link to="/about">{t.about}</Link>
                 <Link to="/login">{t.login}</Link>
                 <Link to="/signup">{t.signup}</Link>
               </>
@@ -196,13 +306,18 @@ function Header({ inside }) {
 }
 
 function Shell() {
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
   const { farm, t, status } = useFarm()
   const section = pathname.split('/')[1]
   const inside = tabs.some(([k]) => k === section)
   useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [pathname])
+    const target = hash && document.getElementById(hash.slice(1))
+    if (target) {
+      target.scrollIntoView()
+    } else {
+      window.scrollTo(0, 0)
+    }
+  }, [pathname, hash])
   if (inside && !farm && status === 'loading') {
     return (
       <main className="wrap section">
@@ -222,6 +337,7 @@ function Shell() {
           <Route path="/" element={<Landing />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/about" element={<About />} />
           {tabs.map(([k]) => (
             <Route key={k} path={'/' + k} element={<Dashboard key={k} section={k} />} />
           ))}
@@ -239,6 +355,7 @@ function Shell() {
         </Routes>
       </div>
       <Install />
+      <Footer inside={inside} />
     </>
   )
 }

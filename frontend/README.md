@@ -32,7 +32,7 @@ Start the backend first (it listens on port 8080 by default). Vite forwards ever
 
 Open the local URL printed by Vite. Stop the server with Ctrl+C.
 
-Visit `/design` in development to compare themes, sample risk levels and type in English, Hindi, Marathi and Punjabi.
+Visit `/design` in development to compare themes, sample risk levels and type in English and Hindi.
 
 ## Production check
 
@@ -42,7 +42,7 @@ npm run build
 npm run preview
 ```
 
-Vite writes the static build to `dist/`. Configure the hosting service to serve `index.html` for application routes so a direct visit to `/alerts/sample` works after deployment.
+Vite writes the static build to `dist/`. The app uses hash routes such as `/#/alerts/sample`, so every page loads from `/` and refreshing works without a rewrite rule on the host. Old path links such as `/alerts/sample` redirect to their hash route when the host serves `index.html` for them.
 
 When the frontend and backend are deployed on different addresses, build with `VITE_API_URL` set to the backend, for example `VITE_API_URL=https://api.example.com npm run build`, and add the frontend's address to the backend's `CORS_ALLOWED_ORIGINS`. Without `VITE_API_URL`, the app calls `/api` on its own address.
 
@@ -52,7 +52,7 @@ The production build includes the manifest and service worker. Use the preview U
 
 ## Project layout
 
-- `src/main.jsx` mounts React and the browser router.
+- `src/main.jsx` mounts React and the hash router, and redirects old path links like `/home` to `/#/home`.
 - `src/App.jsx` connects public routes, signed-in navigation and the missing-page fallback.
 - `src/pages/` contains the homepage, access forms, dashboard and component preview.
 - `src/api.js` calls the backend and keeps the login token.

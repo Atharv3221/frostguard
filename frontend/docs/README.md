@@ -53,14 +53,14 @@ The farmer chooses a village before creating an account. The current API protect
 
 ## Shared interface
 
-- Follow the device language on first use, defaulting to English. Keep English, हिंदी, मराठी and ਪੰਜਾਬੀ selectable on every screen. Display one language at a time.
+- Follow the device language on first use, defaulting to English. Keep English and हिंदी selectable on every screen. Display one language at a time.
 - Follow the device theme until the farmer chooses one. Remember overrides. Use sage `#E5EEDA` and forest `#101C13` backgrounds with readable text and labelled risk indicators.
 - Use DM Sans, Noto Sans for Indic scripts, and Phosphor icons with filled active states. Keep touch targets at least 44 pixels, visible keyboard focus and room for translated labels.
 - Use brief success toasts, inline errors and persistent frost warnings. Confirm before removing a planting or resetting the demo.
 
 ## Review path
 
-Test the installable web app on phone, tablet and desktop in both themes and all four languages. Repeat the core journeys with keyboard navigation.
+Test the installable web app on phone, tablet and desktop in both themes and both languages. Repeat the core journeys with keyboard navigation.
 
 - Homepage → demo farm → simulate frost → open alert → listen → complete an action → verify Home → reset.
 - Registration → deny GPS → search and confirm a village → add two plantings → finish practice registration → remove one planting.
