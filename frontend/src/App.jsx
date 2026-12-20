@@ -26,7 +26,6 @@ import DesignSystem from './pages/DesignSystem'
 import About from './pages/About'
 import Install from './components/Install'
 import Footer from './components/Footer'
-import SectionLink from './components/SectionLink'
 
 const tabs = [
   ['home', HouseIcon],
@@ -201,13 +200,13 @@ function Header({ inside }) {
   }, [])
   useEffect(() => setOpen(false), [pathname])
   const links = ['how', 'supportedCrops', 'faq'].map((k) => (
-    <SectionLink
+    <a
       key={k}
       onClick={() => setOpen(false)}
-      section={k === 'supportedCrops' ? 'crops-supported' : k}
+      href={k === 'supportedCrops' ? '#crops-supported' : '#' + k}
     >
       {t[k]}
-    </SectionLink>
+    </a>
   ))
   return (
     <header className="topbar" ref={header}>
@@ -329,9 +328,9 @@ function Shell() {
   if (inside && !farm) return <Navigate to="/login" replace />
   return (
     <>
-      <SectionLink className="skip-link" section="main-content">
+      <a className="skip-link" href="#main-content">
         {t.skipContent}
-      </SectionLink>
+      </a>
       <Header inside={inside} />
       <div id="main-content" tabIndex={-1}>
         <Routes>

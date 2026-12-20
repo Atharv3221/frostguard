@@ -61,20 +61,22 @@ function Plantings({ list }) {
         </Link>
       </div>
       {!list.length && <p>{t.chooseCrop}</p>}
-      {list.map(({ id, type, sowing, sensitive, days }) => (
-        <article key={id ?? type + sowing}>
-          <CropArt type={type} />
-          <div>
-            <h3 className="wrap-anywhere">{cropName(type, t)}</h3>
-            <small>
-              {t.days} · {days}
-            </small>
-          </div>
-          {sensitive !== null && (
-            <span className={sensitive ? 'sensitive' : ''}>{t[sensitive ? 'sensitive' : 'outside']}</span>
-          )}
-        </article>
-      ))}
+      <div className="plantings-grid">
+        {list.map(({ id, type, sowing, sensitive, days }) => (
+          <article key={id ?? type + sowing}>
+            <CropArt type={type} />
+            <div>
+              <h3 className="wrap-anywhere">{cropName(type, t)}</h3>
+              <small>
+                {t.days} · {days}
+              </small>
+            </div>
+            {sensitive !== null && (
+              <span className={sensitive ? 'sensitive' : ''}>{t[sensitive ? 'sensitive' : 'outside']}</span>
+            )}
+          </article>
+        ))}
+      </div>
     </section>
   )
 }
@@ -129,7 +131,7 @@ function FarmHome({ list }) {
       {alert && (
         <>
           {alert.areaOnly ? (
-            <p className="panel">{t.areaNote}</p>
+            <p className="panel area-note">{t.areaNote}</p>
           ) : (
             <Tasks alert={alert} />
           )}
