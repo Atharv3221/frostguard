@@ -20,8 +20,9 @@ function offlineShell() {
       ]
       const worker = readFileSync(new URL('./sw.js', import.meta.url), 'utf8')
       const hash = createHash('sha256').update(worker + JSON.stringify(files))
-      for (const asset of Object.values(bundle))
+      for (const asset of Object.values(bundle)) {
         hash.update(asset.type === 'asset' ? asset.source : asset.code)
+      }
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
@@ -51,6 +52,7 @@ const api = {
   },
 }
 export default defineConfig({
+  base: '/',
   plugins: [react(), tailwindcss(), offlineShell()],
   server: { proxy: api, allowedHosts: ['.ngrok-free.app'] },
   preview: { proxy: api, allowedHosts: ['.ngrok-free.app'] },

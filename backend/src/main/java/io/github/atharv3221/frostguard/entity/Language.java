@@ -4,7 +4,6 @@ public enum Language {
   EN("en"),
   HI("hi"),
   MR("mr"),
-  GU("gu"),
   PA("pa");
 
   private final String code;
