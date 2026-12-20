@@ -44,7 +44,7 @@ Start the backend first (default port `8080`). Vite proxies all `/api/*` request
 FROSTGUARD_API=http://localhost:9090 npm run dev
 ```
 
-> Visit `/design` in development to compare themes, sample risk states, and typography across English, Hindi, Marathi, and Punjabi.
+> Visit `/design` in development to compare themes, sample risk states, and typography across English and Hindi.
 
 ---
 
@@ -90,7 +90,7 @@ To reuse an existing Chrome binary, run `FROSTGUARD_BROWSER=chrome npm run test:
 | `src/cropCatalog.js` | 18-crop winter catalog and localized fuzzy matching |
 | `src/alerts.js` | Client-side frost alert synthesis and read-state tracking |
 | `src/weather.js` | Forecast fetching and 4-hour local cache |
-| `src/locales/` | UI translations (`en.json`, `hi.json`, `mr.json`, `pa.json`) |
+| `src/locales/` | UI translations (`en.json`, `hi.json`) |
 | `src/styles.css` | Tailwind CSS v4 entry, variable fonts, and layout stylesheets |
 | `sw.js` | Service worker template (versioned and precached on build) |
 | `tests/` | Unit tests for catalog and forecast logic |

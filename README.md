@@ -69,13 +69,13 @@ FrostGuard helps farmers answer three questions before dark:
 ## Key Features
 
 - **Stage-Aware Frost Risk Engine** — Combines overnight temperature, wind speed, cloud cover, humidity, soil moisture, and a multi-night cold-spell check with crop-specific vulnerability calendars.
-- **10-Night Forecast Window** — Displays 7 past nights, tonight, and the next 2 forecast nights using [Open-Meteo](https://open-meteo.com/) hourly data snapped to a `0.05°` (~5 km) grid cell and cached in memory for 4 hours.
+- **10-Night Forecast Window** — Displays 7 past nights, tonight, and the next 2 forecast nights using [Open-Meteo](https://open-meteo.com/) hourly data snapped to a `0.05°` (~5.5 km) grid cell and cached in memory for 4 hours.
 - **Automated Daily Checks** — Runs a scheduled Spring Boot job daily at `14:30 IST` (`frostguard.alert.cron`, `Asia/Kolkata`), creating at most one alert per crop per day when risk reaches `WATCH` or `ALERT`.
-- **Multilingual Farmer Experience** — Full UI in **English (`en`)**, **हिंदी (`hi`)**, **मराठी (`mr`)**, and **ਪੰਜਾਬੀ (`pa`)**.
+- **Multilingual Farmer Experience** — Full UI in **English (`en`)** and **हिंदी (`hi`)**.
 - **Voice Readout & Transcripts** — Reads alerts aloud using the browser's Web Speech API in the selected language (with fallback language support and persistent text transcripts).
 - **Offline-First PWA** — Includes a web app manifest, install prompt, service worker with content-hashed asset caching, and a 4-hour local forecast cache with stale-data warnings when offline.
 - **18-Crop Illustrated Winter Catalog** — Covers grains (`wheat`, `barley`, `oats`), pulses (`chickpea`, `pea`, `lentil`), oilseeds (`mustard`, `linseed`, `safflower`), and winter vegetables (`potato`, `tomato`, `cabbage`, `cauliflower`, `carrot`, `radish`, `onion`, `garlic`, `spinach`), plus custom crop entry by name.
-- **Accessible & Theme-Aware** — Responsive mobile-first layout with 5-tab mobile navigation, desktop top bar, `system` / `light` / `dark` themes (`#E5EEDA` sage / `#101C13` forest palette), variable fonts (`DM Sans`, `Bricolage Grotesque`, `Noto Sans Devanagari`, `Noto Sans Gurmukhi`), 44px touch targets, and automated Axe accessibility checks.
+- **Accessible & Theme-Aware** — Responsive mobile-first layout with 5-tab mobile navigation, desktop top bar, `system` / `light` / `dark` themes (`#E5EEDA` sage / `#101C13` forest palette), variable fonts (`DM Sans`, `Bricolage Grotesque`, `Noto Sans Devanagari`), 44px touch targets, and automated Axe accessibility checks.
 - **Stateless JWT Security** — HS256 JWT authentication (7-day expiry by default), BCrypt password hashing, strict per-user data isolation, and RFC 9457 Problem Details error responses.
 
 ---
@@ -86,7 +86,7 @@ FrostGuard helps farmers answer three questions before dark:
 flowchart TB
     subgraph Client["Client Layer · AWS Amplify (HTTPS)"]
         UI["React 19 PWA\n(Vite 8 · Tailwind v4 · React Router 7)"]
-        I18N["i18n Locales (en · hi · mr · pa)\n& Web Speech API Voice Alerts"]
+        I18N["i18n Locales (en · hi)\n& Web Speech API Voice Alerts"]
         Cache["Service Worker & localStorage\n(Offline Shell · 4h Forecast · Demo Farm)"]
         UI <--> I18N
         UI <--> Cache
@@ -96,7 +96,7 @@ flowchart TB
         Sec["Spring Security\nStateless HS256 JWT · CORS"]
         Ctrl["REST Controllers (/api/*)\nAuth · Forecast · Crops · Preferences · Notifications"]
         Engine["Risk & Stage Engine\nFrostRiskEngine · CropCalendar · Suggestion"]
-        Forecast["ForecastService\n0.05° GridCell (~5 km) · 4h In-Memory Cache"]
+        Forecast["ForecastService\n0.05° GridCell (~5.5 km) · 4h In-Memory Cache"]
         Job["FrostAlertService\n@Scheduled Daily 14:30 IST"]
 
         Sec --> Ctrl
@@ -149,7 +149,7 @@ sequenceDiagram
 
 | Architectural Choice | Why |
 | --- | --- |
-| **0.05° (~5 km) grid cell snapping** | Nearby farms share one cached Open-Meteo call, minimizing upstream API load and latency. |
+| **0.05° (~5.5 km) grid cell snapping** | Nearby farms share one cached Open-Meteo call, minimizing upstream API load and latency. |
 | **4-hour cache + stale fallback** | If Open-Meteo is temporarily unreachable, today's cached forecast is served with `stale: true` instead of failing. |
 | **Client-side demo isolation** | Demo users authenticate via a read-only shared account (`demo@frostguard.app`); demo crops live in `localStorage` and use `POST /api/crops/evaluate`. |
 | **Offline-first service worker** | Vite emits a content-hashed `sw.js` precaching the app shell so farmers can still check cached screens on weak rural networks. |
@@ -233,7 +233,7 @@ All endpoints are served under `/api` as JSON. Protected routes require `Authori
 | `GET` | `/api/crops/{id}/evaluation` | Bearer | Evaluate tonight's frost risk for a saved crop |
 | `DELETE` | `/api/crops/{id}` | Bearer | Delete a crop and its notifications |
 | `GET` | `/api/preferences` | Bearer | Retrieve language and farm location preferences |
-| `PUT` | `/api/preferences` | Bearer | Save language (`EN`, `HI`, `MR`, `PA`) and location *(403 for demo user)* |
+| `PUT` | `/api/preferences` | Bearer | Save language (`EN`, `HI`) and location *(403 for demo user)* |
 | `GET` | `/api/notifications` | Bearer | List frost alerts, newest first |
 | `GET` | `/api/notifications/unread-count` | Bearer | Return unread notification count |
 | `PATCH` | `/api/notifications/{id}/read` | Bearer | Mark one notification as read |
@@ -274,7 +274,7 @@ frostguard/
 │   ├── sw.js                    # Service worker template (versioned on build)
 │   └── src/
 │       ├── components/          # CropPicker, Voice, Install, Appearance, FieldPhoto
-│       ├── locales/             # en.json, hi.json, mr.json, pa.json
+│       ├── locales/             # en.json, hi.json
 │       ├── pages/               # Landing, Access, Dashboard, Forecast, MyCrops, Alerts, Profile, DesignSystem
 │       ├── alerts.js            # Client-side alert synthesis & read tracking
 │       ├── api.js               # Typed fetch wrapper for /api/*
@@ -342,7 +342,7 @@ Vite automatically proxies all `/api/*` requests to `http://localhost:8080` in b
 FROSTGUARD_API=http://localhost:9090 npm run dev
 ```
 
-> Visit `/design` in development to inspect themes, sample risk states, and typography across English, Hindi, Marathi, and Punjabi.
+> Visit `/design` in development to inspect themes, sample risk states, and typography across English and Hindi.
 
 ### 4. Production Build & Separate-Origin Deployment
 
@@ -395,7 +395,7 @@ To use an existing Chrome installation, run `FROSTGUARD_BROWSER=chrome npm run t
 ## Current Limitations & Roadmap
 
 - **Editing a crop:** Crops can currently be added and deleted, not edited in place. Updating a planting's sowing date or location re-adds the crop and removes the previous entry (along with its past server alerts).
-- **Localized server alerts:** While the frontend UI is fully translated into 4 languages, notifications generated by the scheduled backend job are currently stored in English.
+- **Localized server alerts:** While the frontend UI supports English and Hindi, notifications generated by the scheduled backend job are currently stored in English.
 - **Pre-generated voice clips:** `audioKey` is reserved on notifications for pre-rendered audio clips (currently `null`); voice playback uses browser speech synthesis.
 - **Persisted crop status:** `status` (`SAFE` / `WATCH` / `FROST_RISK`) on `/api/crops` is reserved and currently `null` until written by the daily alert job.
 
@@ -423,7 +423,7 @@ This project is licensed under the **[MIT License](./LICENSE)** — © 2026 [Ath
 | --- | --- | --- | --- |
 | **Lidiya Duddekunta** | `@lidiya0700` | **Team Leader · Submission** | Led the team, coordinated project delivery, and handled final submission & documentation. |
 | **Atharv Chavan** | [`@atharv3221`](https://github.com/Atharv3221) | **Backend, API Integration & AWS Deployment** | Built the Spring Boot backend (`backend/`), Open-Meteo weather client, 0.05° grid forecast cache, `FrostRiskEngine` & `CropCalendar`, JWT authentication, notifications & daily scheduler, crop/preferences modules, connected frontend to live APIs, fixed read-only demo user handling, and deployed the app on AWS (including AWS Amplify) (`7 commits`). |
-| **Aditya Kumar** | [`@aditya_kumar_2358`](https://github.com/ADITYA-KUMAR-2358) | **Frontend & Farmer PWA** | Built the FrostGuard farmer Progressive Web App (`frontend/`) with frost forecasts, crop tracking, 4-language UI (`en`, `hi`, `mr`, `pa`), alerts, offline service worker, voice playback, and unit/smoke tests (PR #2). |
+| **Aditya Kumar** | [`@aditya_kumar_2358`](https://github.com/ADITYA-KUMAR-2358) | **Frontend & Farmer PWA** | Built the FrostGuard farmer Progressive Web App (`frontend/`) with frost forecasts, crop tracking, multilingual UI (`en`, `hi`), alerts, offline service worker, voice playback, and unit/smoke tests (PR #2). |
 | **Sujal Khanolkar** | `@sujalkhanolkar` | **Video Maker** | Produced and edited the project demo video. |
 
 ---

@@ -63,9 +63,9 @@ During sign-up, farmers choose a village before an account token exists. Local v
 
 ## Shared Interface Standards
 
-- **Languages:** Default to device language (falling back to English). Keep **English**, **हिंदी**, **मराठी**, and **ਪੰਜਾਬੀ** selectable on every screen, displaying one language at a time.
+- **Languages:** Default to device language (falling back to English). Keep **English** and **हिंदी** selectable on every screen, displaying one language at a time.
 - **Themes:** Follow system preference until overridden, persisting choices across sessions (`#E5EEDA` sage / `#101C13` forest palette).
-- **Typography & Icons:** `DM Sans`, `Bricolage Grotesque`, `Noto Sans Devanagari`, `Noto Sans Gurmukhi`, and Phosphor icons with filled active states.
+- **Typography & Icons:** `DM Sans`, `Bricolage Grotesque`, `Noto Sans Devanagari`, and Phosphor icons with filled active states.
 - **Accessibility:** Minimum `44px` touch targets, visible keyboard focus, labelled risk indicators, and room for expanded translated labels.
 - **Feedback:** Brief success toasts, inline validation errors, persistent frost warnings, and confirmation before deleting plantings or resetting demo data.
 
@@ -73,7 +73,7 @@ During sign-up, farmers choose a village before an account token exists. Local v
 
 ## QA Review Path
 
-Test the installable PWA on phone, tablet, and desktop across light/dark themes, all four languages, and keyboard navigation:
+Test the installable PWA on phone, tablet, and desktop across light/dark themes, both languages, and keyboard navigation:
 
 - Homepage → demo farm → simulate frost → open alert → listen → complete an action → verify Home → reset.
 - Registration → deny GPS → search and confirm a village → add two plantings → complete sign-up → remove one planting.

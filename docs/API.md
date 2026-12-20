@@ -122,7 +122,7 @@ Returns the last 7 nights, tonight, and the next 2 nights for a location, based 
 
 How it works:
 
-- The location is snapped to a grid of 0.05° (about 5 km). Everyone in the same cell shares one forecast.
+- The location is snapped to a grid of 0.05° (about 5.5 km). Everyone in the same cell shares one forecast.
 - Forecasts are cached in memory per cell for 4 hours (`frostguard.forecast.cache-hours`) and rebuilt at the start of each new day.
 - A "night" runs from 18:00 to 08:00 the next morning, in local time (`frostguard.timezone`, default `Asia/Kolkata`). A night with fewer than 10 hours of temperature data is left out.
 
@@ -328,7 +328,7 @@ Request:
 
 | Field | Rules |
 |---|---|
-| `language` | required, one of `EN` (English), `HI` (Hindi), `MR` (Marathi), `PA` (Punjabi), in upper case |
+| `language` | required, one of `EN` (English), `HI` (Hindi), in upper case |
 | `latitude` | optional, -90 to 90 |
 | `longitude` | optional, -180 to 180 |
 | `locationName` | optional, max 150 characters; blank is stored as `null` |
@@ -425,7 +425,7 @@ Validation errors (`400`) add an `errors` object with one message per field:
 This is not an endpoint, but it is where notifications come from. `@EnableScheduling` is enabled on `FrostguardApplication`.
 
 - Runs every day at **14:30 IST** (`frostguard.alert.cron=0 30 14 * * *`, `frostguard.timezone=Asia/Kolkata`).
-- For each saved crop, fetches tonight's forecast (sharing the 4-hour 5 km grid cache), works out the crop's growth stage from its sowing date, and evaluates risk.
+- For each saved crop, fetches tonight's forecast (sharing the 4-hour 5.5 km grid cache), works out the crop's growth stage from its sowing date, and evaluates risk.
 - Creates a notification when the risk is `WATCH` (frost possible, minimum `≤ 4.0°C`) or `ALERT` (clear calm night `≤ 4.0°C`, any night `≤ 2.0°C`, or windy cold wave `≤ 4.0°C` with wind `≥ 3.0 m/s`).
 - Crops at a `NOT_SENSITIVE` stage (for example wheat before heading) get no alert.
 - Creates at most one notification per crop per day, even if the job runs twice.
