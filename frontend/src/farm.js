@@ -53,3 +53,21 @@ export async function findPlaces(query, lang, signal) {
     lon: p.longitude,
   }))
 }
+
+export async function placeName(lat, lon, lang, signal) {
+  const coordinates = lat.toFixed(4) + ', ' + lon.toFixed(4)
+  const params = new URLSearchParams({ latitude: lat, longitude: lon, localityLanguage: lang })
+  try {
+    const response = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?' + params, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    })
+    if (!response.ok) {
+      return coordinates
+    }
+    const p = await response.json()
+    const parts = [p.locality || p.city, p.district || p.principalSubdivision].map((part) => part?.trim())
+    return [...new Set(parts.filter(Boolean))].join(', ') || coordinates
+  } catch {
+    return coordinates
+  }
+}

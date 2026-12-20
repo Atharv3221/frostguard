@@ -196,9 +196,7 @@ export default function Alerts() {
         </p>
         <p className="wrap-anywhere">{selected.crops.map((key) => cropName(key, t)).join(', ')}</p>
         {selected.areaOnly && (
-          <p>
-            {t.unknownStage} {t.areaNote}
-          </p>
+          <p>{t.areaNote}</p>
         )}
         <Voice key={selected.id} message={message} tasks={!selected.areaOnly} auto={!!farm.autoplay} />
       </section>

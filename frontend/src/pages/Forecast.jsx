@@ -3,6 +3,9 @@ import { WindIcon, CloudIcon, ArrowsClockwiseIcon, WarningIcon } from '@phosphor
 import { RiskLabel, Button } from '../components/Controls'
 import { useFarm } from '../context'
 
+export const showsWeatherCredit = (weather) =>
+  !['loading', 'fallback', 'stale', 'demo'].includes(weather.source)
+
 export function Source() {
   const { t, lang, weather } = useFarm()
   if (weather.source === 'loading')
@@ -24,7 +27,9 @@ export function Source() {
         </Button>
       </aside>
     )
-  if (weather.source === 'demo') return null
+  if (!showsWeatherCredit(weather)) {
+    return null
+  }
   return (
     <p className="source">
       <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
