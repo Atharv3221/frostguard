@@ -10,7 +10,7 @@
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](./backend/pom.xml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-E5EEDA?style=for-the-badge&labelColor=101C13)](./LICENSE)
 
-**[🌐 Open Live App](https://frostguard-web-8i5idd.amplify.app/)** · **[API Reference](./docs/API.md)** · **[Frontend Guide](./frontend/README.md)** · **[UX Plan](./frontend/docs/README.md)** · **[Report Bug](https://github.com/Atharv3221/frostguard/issues)**
+**[🌐 Open Live App](https://frostguard-web-8i5idd.amplify.app/)** · **[Audio & Voice](#audio--voice-alerts)** · **[API Reference](./docs/API.md)** · **[Frontend Guide](./frontend/README.md)** · **[UX Plan](./frontend/docs/README.md)** · **[Report Bug](https://github.com/Atharv3221/frostguard/issues)**
 
 </div>
 
@@ -72,7 +72,7 @@ FrostGuard helps farmers answer three questions before dark:
 - **10-Night Forecast Window** — Displays 7 past nights, tonight, and the next 2 forecast nights using [Open-Meteo](https://open-meteo.com/) hourly data snapped to a `0.05°` (~5.5 km) grid cell and cached in memory for 4 hours.
 - **Automated Daily Checks** — Runs a scheduled Spring Boot job daily at `14:30 IST` (`frostguard.alert.cron`, `Asia/Kolkata`), creating at most one alert per crop per day when risk reaches `WATCH` or `ALERT`.
 - **Multilingual Farmer Experience** — Full UI in **English (`en`)** and **हिंदी (`hi`)**.
-- **Voice Readout & Transcripts** — Reads alerts aloud using the browser's Web Speech API in the selected language (with fallback language support and persistent text transcripts).
+- **Localized Alerts & Neural Voice Clips** — Translates alerts from English to **Hindi** with **Amazon Translate** and synthesizes spoken MP3 clips using **Amazon Polly** (voice: **Kajal**), stored in **Amazon S3** and served via 10-minute presigned URLs (with automatic fallback to browser speech synthesis and persistent text transcripts).
 - **Offline-First PWA** — Includes a web app manifest, install prompt, service worker with content-hashed asset caching, and a 4-hour local forecast cache with stale-data warnings when offline.
 - **18-Crop Illustrated Winter Catalog** — Covers grains (`wheat`, `barley`, `oats`), pulses (`chickpea`, `pea`, `lentil`), oilseeds (`mustard`, `linseed`, `safflower`), and winter vegetables (`potato`, `tomato`, `cabbage`, `cauliflower`, `carrot`, `radish`, `onion`, `garlic`, `spinach`), plus custom crop entry by name.
 - **Accessible & Theme-Aware** — Responsive mobile-first layout with 5-tab mobile navigation, desktop top bar, `system` / `light` / `dark` themes (`#E5EEDA` sage / `#101C13` forest palette), variable fonts (`DM Sans`, `Bricolage Grotesque`, `Noto Sans Devanagari`), 44px touch targets, and automated Axe accessibility checks.
@@ -82,75 +82,34 @@ FrostGuard helps farmers answer three questions before dark:
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph Client["Client Layer · AWS Amplify (HTTPS)"]
-        UI["React 19 PWA\n(Vite 8 · Tailwind v4 · React Router 7)"]
-        I18N["i18n Locales (en · hi)\n& Web Speech API Voice Alerts"]
-        Cache["Service Worker & localStorage\n(Offline Shell · 4h Forecast · Demo Farm)"]
-        UI <--> I18N
-        UI <--> Cache
-    end
+FrostGuard separates its offline-first farmer PWA from a stateless Spring Boot REST API hosted in **`ap-south-1` (Mumbai)** on AWS.
 
-    subgraph Backend["Backend Layer · Spring Boot 4.2 (Java 21)"]
-        Sec["Spring Security\nStateless HS256 JWT · CORS"]
-        Ctrl["REST Controllers (/api/*)\nAuth · Forecast · Crops · Preferences · Notifications"]
-        Engine["Risk & Stage Engine\nFrostRiskEngine · CropCalendar · Suggestion"]
-        Forecast["ForecastService\n0.05° GridCell (~5.5 km) · 4h In-Memory Cache"]
-        Job["FrostAlertService\n@Scheduled Daily 14:30 IST"]
+### Application Architecture
 
-        Sec --> Ctrl
-        Ctrl --> Forecast
-        Ctrl --> Engine
-        Job --> Engine
-        Job --> Forecast
-    end
+![FrostGuard Application Architecture](./docs/images/app-architecture.png)
 
-    subgraph Data["Data & External Services"]
-        DB[("PostgreSQL\nUsers · Crops · Preferences · Notifications")]
-        OM["Open-Meteo API\nHourly Temp · Wind · Cloud · Humidity · Soil Moisture"]
-    end
+- **Frontend (`React 19 + Vite 8`)** — Manages English/Hindi language context, renders the farmer views (`Landing`, `Login`, `Home`, `Forecast`, `My Crops`, `Alerts`, `Profile`), handles the `Voice` component's **Listen** control, and sends authenticated `fetch` requests with JWTs through `api.js` over HTTPS.
+- **Security & Controllers (`Spring Boot 4.2`)** — A stateless Spring Security JWT filter and CORS policy protect six REST controllers: **Auth**, **Crops**, **Forecast**, **Preferences**, **Notifications**, and **Voice**.
+- **Services Layer** — Orchestrates authentication (`AuthService` + `JwtTokenService`), alerts (`NotificationService`), cached weather lookups (`ForecastService` on a `0.05°` / `~5.5 km` grid cell), scheduled daily checks (`FrostAlertService` at **14:30 IST**), English-to-Hindi translation (`TranslationService` via **Amazon Translate**), and voice synthesis/caching (`VoiceService` via **Amazon Polly** + **Amazon S3**).
+- **Frost Risk Engine** — Combines `NightAggregator` (18:00–08:00 IST overnight window), `CropCalendar` (growth stages from sowing date), and `FrostRiskEngine` (situation, risk level, modifiers, and advice tips).
+- **Persistence & External APIs** — Spring Data JPA repositories read/write users, preferences, crops, and notifications in **PostgreSQL**; weather comes from **Open-Meteo**; translations and voice clips are powered by **Amazon Translate**, **Amazon Polly**, and **Amazon S3**.
 
-    UI <-->|"JSON over REST\nAuthorization: Bearer JWT"| Sec
-    Ctrl <-->|"Spring Data JPA"| DB
-    Job -->|"Persist max 1 alert/crop/day"| DB
-    Forecast -->|"past_days=7, forecast_days=3\nNight window 18:00–08:00 IST"| OM
-    UI -.->|"Fallback village/place lookup"| OM
-```
+### AWS Cloud Architecture (`ap-south-1`, Mumbai)
 
-### Data & Alert Flow
+![FrostGuard AWS Architecture](./docs/images/aws-architecture.png)
 
-```mermaid
-sequenceDiagram
-    participant J as Daily Job (14:30 IST)
-    participant F as ForecastService
-    participant O as Open-Meteo API
-    participant E as FrostRiskEngine
-    participant D as PostgreSQL
-    participant U as Farmer PWA
-
-    J->>D: Load saved crops
-    J->>F: Request forecast for snapped 0.05° cell
-    alt Cache hit (< 4h & built for today)
-        F-->>J: Return cached 10-night forecast
-    else Cache miss / stale
-        F->>O: Fetch hourly weather metrics
-        O-->>F: Temperature, wind, cloud, humidity, soil moisture
-        F-->>J: Aggregate nights (18:00–08:00) & cache
-    end
-    J->>E: Evaluate tonight + crop growth stage
-    E-->>J: RiskLevel, Situation, Modifiers, Suggestions
-    alt WATCH or ALERT (and no alert today)
-        J->>D: Save notification
-    end
-    U->>D: GET /api/notifications (Bearer JWT)
-    U-->>U: Display checklist + Web Speech voice readout
-```
+1. **Open app (`AWS Amplify Hosting`)** — Serves the static React/Vite HTML, JS, CSS, PWA manifest, and service worker over HTTPS at [`frostguard-web-8i5idd.amplify.app`](https://frostguard-web-8i5idd.amplify.app/).
+2. **API calls + JWT (`Amazon API Gateway · HTTP API`)** — Terminates HTTPS requests from the farmer's browser and proxies them securely to the backend.
+3. **Backend compute & database (`Amazon VPC`)** — **AWS Elastic Beanstalk** runs the Spring Boot backend on EC2 inside the VPC, connecting to **Amazon RDS PostgreSQL** for persistent storage.
+4. **Permissions (`AWS IAM Instance Role`)** — Grants the Elastic Beanstalk EC2 instance scoped permissions to call **Amazon Translate**, **Amazon Polly**, and **Amazon S3** with no hardcoded AWS credentials.
+5. **Multilingual voice pipeline (`Amazon Translate` → `Amazon Polly` → `Amazon S3`)** — Translates English alerts to Hindi (`English → Hindi`), generates MP3 clips with Polly's **Kajal** voice, stores them in **Amazon S3**, and returns **10-minute presigned URLs** so the browser streams audio directly from S3 (cached by language + text to avoid duplicate Polly calls).
+6. **Weather ingestion (`Open-Meteo`)** — Outbound requests fetch hourly weather metrics (`temperature_2m`, `wind_speed_10m`, `cloud_cover`, `relative_humidity_2m`, `soil_moisture_0_to_1cm`) snapped to a `0.05°` (`~5.5 km`) grid cell with a 4-hour in-memory cache.
 
 | Architectural Choice | Why |
 | --- | --- |
 | **0.05° (~5.5 km) grid cell snapping** | Nearby farms share one cached Open-Meteo call, minimizing upstream API load and latency. |
 | **4-hour cache + stale fallback** | If Open-Meteo is temporarily unreachable, today's cached forecast is served with `stale: true` instead of failing. |
+| **Cached Polly clips + S3 presigned URLs** | Repeating phrases are served straight from S3 via 10-minute presigned links without regenerating audio in Polly. |
 | **Client-side demo isolation** | Demo users authenticate via a read-only shared account (`demo@frostguard.app`); demo crops live in `localStorage` and use `POST /api/crops/evaluate`. |
 | **Offline-first service worker** | Vite emits a content-hashed `sw.js` precaching the app shell so farmers can still check cached screens on weak rural networks. |
 | **Stateless JWT + Problem Details** | No server sessions are required; every error returns consistent RFC 9457 `application/problem+json` payloads. |
@@ -203,16 +162,37 @@ Based on IMD cold-wave / ground-frost guidelines and district agromet advisories
 
 ---
 
+## Audio & Voice Alerts
+
+FrostGuard turns written frost warnings and evening action tips into spoken audio so farmers can listen hands-free in the field — powered by **Amazon Translate**, **Amazon Polly**, and **Amazon S3** in `ap-south-1` (Mumbai).
+
+### How It Works
+
+1. **Translation (`Amazon Translate`)** — When the daily `14:30 IST` alert job creates a notification, it reads the farmer's saved language preference and translates English warnings and suggestions into **Hindi (`HI`)** when selected (falling back to English if translation fails).
+2. **Neural Speech (`Amazon Polly`)** — Generates natural-sounding MP3 clips using the **Kajal** voice for both **English (`EN`)** and **Hindi (`HI`)**.
+3. **Storage & Streaming (`Amazon S3`)** — Uploads MP3 files to the bucket configured by `AUDIO_BUCKET` and returns **10-minute presigned S3 URLs** so the browser streams audio straight from S3. Access is authorized through the Elastic Beanstalk EC2 **IAM instance role** with no hardcoded AWS credentials.
+4. **Resilient Playback (`Voice` component)** — If server audio is unavailable (for example, offline or when `AUDIO_BUCKET` is unset locally), the **Listen** control falls back to browser speech synthesis while keeping the full readable transcript on screen.
+
+### Two Voice Flows
+
+| Flow | Endpoint | Who Can Use It | Notes |
+| --- | --- | --- | --- |
+| **Alert audio** | `GET /api/notifications/{id}/audio` | Account owner | Returns a 10-minute presigned MP3 URL for a notification's pre-generated clip (`audioKey` is set when ready, `null` if unavailable). |
+| **On-demand speech** | `POST /api/voice` | Any logged-in user *(incl. demo)* | Accepts `{ "text": "...", "language": "EN" \| "HI" }` (max **600 characters**). Cached in S3 by language + text so repeat phrases do not call Polly again. |
+
+> **Example:** Calling `POST /api/voice` with `{ "text": "Frost likely tonight. Irrigate the field in the evening.", "language": "HI" }` returns `{ "url": "https://<bucket>.s3.ap-south-1.amazonaws.com/voice/hi/...mp3?X-Amz-..." }`. See **[`docs/API.md`](./docs/API.md#voice)** for full request/response details and error codes.
+
+---
+
 ## Tech Stack
 
 | Layer | Technologies |
 | --- | --- |
 | **Frontend** | React 19, Vite 8, Tailwind CSS v4, React Router 7, Phosphor Icons, GSAP, Fontsource Variable fonts, Web Speech API, Service Worker PWA |
 | **Backend** | Java 21, Spring Boot 4.2.1, Spring WebMVC, Spring Data JPA, Spring Security (OAuth2 Resource Server / HS256 JWT), Bean Validation |
-| **Database** | PostgreSQL (runtime), H2 (tests) |
+| **AWS Cloud & Voice** | AWS Amplify Hosting, Amazon API Gateway (HTTP API), AWS Elastic Beanstalk (EC2), Amazon VPC, Amazon RDS PostgreSQL, AWS IAM Instance Role, Amazon Translate (`en → hi`), Amazon Polly (**Kajal**), Amazon S3 (10-min presigned audio URLs) |
 | **Weather & Geocoding** | Open-Meteo Forecast API (server-side), Open-Meteo Place Search (frontend fallback) |
 | **Testing** | Node built-in test runner (`node --test`), Playwright + Axe (`@axe-core/playwright`), JUnit / Spring Boot Test |
-| **Deployment** | AWS Amplify (frontend live at [`frostguard-web-8i5idd.amplify.app`](https://frostguard-web-8i5idd.amplify.app/)) |
 
 ---
 
@@ -236,8 +216,10 @@ All endpoints are served under `/api` as JSON. Protected routes require `Authori
 | `PUT` | `/api/preferences` | Bearer | Save language (`EN`, `HI`) and location *(403 for demo user)* |
 | `GET` | `/api/notifications` | Bearer | List frost alerts, newest first |
 | `GET` | `/api/notifications/unread-count` | Bearer | Return unread notification count |
+| `GET` | `/api/notifications/{id}/audio` | Bearer | Return a 10-minute presigned S3 MP3 URL for an alert's voice clip |
 | `PATCH` | `/api/notifications/{id}/read` | Bearer | Mark one notification as read |
 | `PATCH` | `/api/notifications/read-all` | Bearer | Mark all notifications as read |
+| `POST` | `/api/voice` | Bearer | Synthesize short text (`EN`/`HI`, ≤ 600 chars) via Amazon Polly & return a cached 10-min presigned S3 MP3 URL |
 
 See **[`docs/API.md`](./docs/API.md)** for full request/response schemas, validation rules, and error codes.
 
@@ -253,19 +235,20 @@ frostguard/
 │   └── src/
 │       ├── main/java/io/github/atharv3221/frostguard/
 │       │   ├── client/          # Open-Meteo REST client & response DTOs
-│       │   ├── config/          # Security, JWT, CORS, Clock config
-│       │   ├── controller/      # Auth, Crop, Forecast, Notification, Preferences
-│       │   ├── dto/             # API request & response records
+│       │   ├── config/          # AwsConfig, SecurityConfig, TimeConfig
+│       │   ├── controller/      # Auth, Crop, Forecast, Notification, Preferences, Voice
+│       │   ├── dto/             # API request & response records (incl. VoiceRequest)
 │       │   ├── engine/          # CropCalendar, FrostRiskEngine, Suggestion
-│       │   ├── entity/          # JPA entities (User, Crop, Preferences, Notification)
+│       │   ├── entity/          # JPA entities (User, Crop, Preferences, Notification, Language)
 │       │   ├── exception/       # Problem Details exception handler & domain errors
 │       │   ├── repository/      # Spring Data JPA repositories
-│       │   ├── service/         # Forecast cache, night aggregator, daily alert job
+│       │   ├── service/         # Forecast cache, night aggregator, daily alert job, TranslationService, VoiceService
 │       │   └── util/            # 0.05° GridCell snapping utility
 │       ├── main/resources/      # application.properties & idempotent data.sql
-│       └── test/                # Unit & API integration tests (H2)
+│       └── test/                # Unit & API integration tests (H2, Voice & Audio API tests)
 ├── docs/
 │   ├── API.md                   # Detailed REST API contract
+│   ├── images/                  # app-architecture.png & aws-architecture.png
 │   └── screenshots/             # Live app screenshots used in README.md
 ├── frontend/                    # React 19 + Vite 8 + Tailwind v4 PWA
 │   ├── public/                  # manifest.webmanifest, PWA icons
@@ -314,6 +297,8 @@ Set the required environment variables (defined in `backend/src/main/resources/a
 | `JWT_TOKEN` | Yes | — | HS256 signing secret (**minimum 32 bytes**) |
 | `PORT` | No | `8080` | HTTP server port |
 | `CORS_ALLOWED_ORIGINS` | No | `http://localhost:5173` | Comma-separated allowed frontend origins |
+| `AWS_REGION` | No | `ap-south-1` | AWS region for Translate, Polly & S3 |
+| `AUDIO_BUCKET` | No | *(empty)* | Amazon S3 bucket storing generated voice clips (optional locally) |
 
 ```bash
 cd backend
@@ -369,7 +354,7 @@ cd backend
 ./mvnw test
 ```
 
-Covers frost risk thresholds (`FrostRiskEngineTest`), night aggregation (`NightAggregatorTest`), daily alert generation (`FrostAlertServiceTest`), crop evaluation API (`CropEvaluationApiTest`), and Spring context startup.
+Covers frost risk thresholds (`FrostRiskEngineTest`), night aggregation (`NightAggregatorTest`), daily alert generation (`FrostAlertServiceTest`), crop evaluation API (`CropEvaluationApiTest`), voice synthesis & audio delivery (`VoiceServiceTest`, `VoiceApiTest`, `NotificationAudioApiTest`), and Spring context startup.
 
 ### Frontend Unit Tests
 
@@ -395,9 +380,8 @@ To use an existing Chrome installation, run `FROSTGUARD_BROWSER=chrome npm run t
 ## Current Limitations & Roadmap
 
 - **Editing a crop:** Crops can currently be added and deleted, not edited in place. Updating a planting's sowing date or location re-adds the crop and removes the previous entry (along with its past server alerts).
-- **Localized server alerts:** While the frontend UI supports English and Hindi, notifications generated by the scheduled backend job are currently stored in English.
-- **Pre-generated voice clips:** `audioKey` is reserved on notifications for pre-rendered audio clips (currently `null`); voice playback uses browser speech synthesis.
 - **Persisted crop status:** `status` (`SAFE` / `WATCH` / `FROST_RISK`) on `/api/crops` is reserved and currently `null` until written by the daily alert job.
+- **Additional regional languages:** Currently supports English (`en`/`EN`) and Hindi (`hi`/`HI`); additional Indian languages can be added once translated and paired with voice models.
 
 ---
 
@@ -408,6 +392,13 @@ Contributions, bug reports, and agromet calendar refinements (e.g., ICAR/KVK-ver
 1. Fork the repository and create a feature branch (`git checkout -b feat/my-change`).
 2. Keep changes focused and ensure `./mvnw test` and `npm test` pass.
 3. Open a pull request describing what changed and why.
+
+---
+
+## Acknowledgements & Data Credits
+
+- **Weather & Geocoding Data by [Open-Meteo.com](https://open-meteo.com/)** — Hourly forecast metrics (`temperature_2m`, `wind_speed_10m`, `cloud_cover`, `relative_humidity_2m`, `soil_moisture_0_to_1cm`) and frontend place search are powered by Open-Meteo's open-source weather API, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Frost Guidance** — Risk thresholds and farmer advice tips are informed by IMD cold-wave / ground-frost guidelines and district agromet advisories.
 
 ---
 
@@ -422,7 +413,7 @@ This project is licensed under the **[MIT License](./LICENSE)** — © 2026 [Ath
 | Member | Handle | Role | Contributions |
 | --- | --- | --- | --- |
 | **Lidiya Duddekunta** | `@lidiya0700` | **Team Leader · Submission** | Led the team, coordinated project delivery, and handled final submission & documentation. |
-| **Atharv Chavan** | [`@atharv3221`](https://github.com/Atharv3221) | **Backend, API Integration & AWS Deployment** | Built the Spring Boot backend (`backend/`), Open-Meteo weather client, 0.05° grid forecast cache, `FrostRiskEngine` & `CropCalendar`, JWT authentication, notifications & daily scheduler, crop/preferences modules, connected frontend to live APIs, fixed read-only demo user handling, and deployed the app on AWS (including AWS Amplify) (`7 commits`). |
+| **Atharv Chavan** | [`@atharv3221`](https://github.com/Atharv3221) | **Backend, API Integration & AWS Architecture** | Built the Spring Boot backend (`backend/`), Open-Meteo weather client, 0.05° (`~5.5 km`) grid forecast cache, `FrostRiskEngine` & `CropCalendar`, JWT authentication, notifications & daily scheduler, crop/preferences modules, **Amazon Translate**, **Amazon Polly (Kajal)** & **Amazon S3** voice pipeline, connected frontend to live APIs, fixed read-only demo user handling, and deployed the full stack on AWS (`ap-south-1`: Amplify Hosting, API Gateway, Elastic Beanstalk, RDS PostgreSQL, IAM, VPC). |
 | **Aditya Kumar** | [`@aditya_kumar_2358`](https://github.com/ADITYA-KUMAR-2358) | **Frontend & Farmer PWA** | Built the FrostGuard farmer Progressive Web App (`frontend/`) with frost forecasts, crop tracking, multilingual UI (`en`, `hi`), alerts, offline service worker, voice playback, and unit/smoke tests (PR #2). |
 | **Sujal Khanolkar** | `@sujalkhanolkar` | **Video Maker** | Produced and edited the project demo video. |
 

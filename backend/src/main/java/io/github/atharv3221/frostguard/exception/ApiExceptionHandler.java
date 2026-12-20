@@ -27,6 +27,11 @@ public class ApiExceptionHandler {
     return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
   }
 
+  @ExceptionHandler(VoiceUnavailableException.class)
+  public ProblemDetail voiceUnavailable(VoiceUnavailableException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+  }
+
   @ExceptionHandler(CropNotFoundException.class)
   public ProblemDetail cropNotFound(CropNotFoundException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());

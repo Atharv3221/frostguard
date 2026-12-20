@@ -1,22 +1,29 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { SpeakerHighIcon, StopCircleIcon, XIcon } from '@phosphor-icons/react'
 import { useFarm, languages, words } from '../context'
+import { api } from '../api'
 
-export default function Voice({ tasks = true, message, auto = false }) {
+export default function Voice({ tasks = true, message, auto = false, notificationId }) {
   const { lang, t } = useFarm()
   const speech = window.speechSynthesis
   const [playing, setPlaying] = useState(false)
   const [fallback, setFallback] = useState(null)
   const current = useRef(null)
+  const clip = useRef(null)
 
   function stop() {
+    if (clip.current) {
+      clip.current.pause()
+      clip.current = null
+      setPlaying(false)
+    }
     if (current.current) {
       current.current = null
       speech.cancel()
       setPlaying(false)
     }
   }
-  const autoplay = useEffectEvent(() => speak(lang))
+  const autoplay = useEffectEvent(() => listen())
   useEffect(() => {
     setFallback(null)
     speech?.getVoices()
@@ -27,6 +34,54 @@ export default function Voice({ tasks = true, message, auto = false }) {
       stop()
     }
   }, [lang, auto, speech])
+
+  function listen() {
+    if (clip.current || current.current) {
+      stop()
+    } else if (notificationId != null) {
+      playClip(() => api.notificationAudio(notificationId))
+    } else {
+      playClip(() => api.speak(spokenText(lang), lang))
+    }
+  }
+
+  function spokenText(code) {
+    const copy = words[code]
+    return [message ? message(copy, code) : copy.warning, ...(tasks ? [copy.water, copy.cover] : [])].join(
+      '. ',
+    )
+  }
+
+  async function playClip(loadUrl) {
+    const audio = new Audio()
+    const finish = () => {
+      if (clip.current === audio) {
+        clip.current = null
+        setPlaying(false)
+      }
+    }
+    const fallBackToSpeech = () => {
+      if (clip.current === audio) {
+        finish()
+        speak(lang)
+      }
+    }
+    audio.onended = finish
+    audio.onerror = fallBackToSpeech
+    clip.current = audio
+    setPlaying(true)
+    setFallback(null)
+    try {
+      const { url } = await loadUrl()
+      if (clip.current !== audio) {
+        return
+      }
+      audio.src = url
+      await audio.play()
+    } catch {
+      fallBackToSpeech()
+    }
+  }
 
   function speak(code) {
     if (current.current) return stop()
@@ -39,12 +94,7 @@ export default function Voice({ tasks = true, message, auto = false }) {
       setFallback(['hi', 'en'].filter((other) => other !== code && find(other)))
     }
     if (voices.length && !find(code)) return fail()
-    const copy = words[code]
-    const msg = new SpeechSynthesisUtterance(
-      [message ? message(copy, code) : copy.warning, ...(tasks ? [copy.water, copy.cover] : [])].join(
-        '. ',
-      ),
-    )
+    const msg = new SpeechSynthesisUtterance(spokenText(code))
     msg.lang = code + '-IN'
     if (find(code)) msg.voice = find(code)
     msg.rate = 0.92
@@ -69,7 +119,7 @@ export default function Voice({ tasks = true, message, auto = false }) {
 
   return (
     <div className="voice">
-      <button className="audio" onClick={() => speak(lang)}>
+      <button className="audio" onClick={listen}>
         {playing ? <StopCircleIcon weight="fill" /> : <SpeakerHighIcon weight="fill" />}
         {playing ? t.stop : t.listen}
       </button>

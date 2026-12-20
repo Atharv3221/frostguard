@@ -47,10 +47,10 @@ export function Tasks({ alert }) {
   )
 }
 
-// A frost alert from the backend's daily check. Its text comes from the server in English.
+// A frost alert from the backend's daily check.
 function ServerAdvisory({ alert }) {
-  const { t, lang } = useFarm()
-  const { cropName: crop, message, suggestion, createdAt } = alert.server
+  const { t, lang, farm } = useFarm()
+  const { id, cropName: crop, message, suggestion, audioKey, createdAt } = alert.server
   const advice = (suggestion || '').split('\n').filter(Boolean)
   return (
     <div className="dash-grid">
@@ -70,12 +70,13 @@ function ServerAdvisory({ alert }) {
           })}
         </p>
         <p className="wrap-anywhere">{cropName(crop, t)}</p>
-        <p lang="en">{message}</p>
+        <p>{message}</p>
+        <Voice key={id} notificationId={audioKey ? id : undefined} auto={!!farm.autoplay} />
       </section>
       {advice.length > 0 && (
         <section className="panel tasks">
           <h2>{t.advice}</h2>
-          <ul className="advice" lang="en">
+          <ul className="advice">
             {advice.map((line) => (
               <li key={line}>{line}</li>
             ))}

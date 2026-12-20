@@ -2,8 +2,11 @@ package io.github.atharv3221.frostguard.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -16,10 +19,13 @@ import io.github.atharv3221.frostguard.client.OpenMeteoClient;
 import io.github.atharv3221.frostguard.client.OpenMeteoResponse;
 import io.github.atharv3221.frostguard.engine.Suggestion;
 import io.github.atharv3221.frostguard.entity.Crop;
+import io.github.atharv3221.frostguard.entity.Language;
 import io.github.atharv3221.frostguard.entity.Notification;
+import io.github.atharv3221.frostguard.entity.Preferences;
 import io.github.atharv3221.frostguard.entity.User;
 import io.github.atharv3221.frostguard.repository.CropRepository;
 import io.github.atharv3221.frostguard.repository.NotificationRepository;
+import io.github.atharv3221.frostguard.repository.PreferencesRepository;
 import io.github.atharv3221.frostguard.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,12 +34,27 @@ import org.springframework.scheduling.config.CronTask;
 import org.springframework.scheduling.config.ScheduledTask;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import software.amazon.awssdk.services.polly.PollyClient;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.translate.TranslateClient;
+import software.amazon.awssdk.services.translate.model.TranslateException;
+import software.amazon.awssdk.services.translate.model.TranslateTextRequest;
+import software.amazon.awssdk.services.translate.model.TranslateTextResponse;
 
 @SpringBootTest
 class FrostAlertServiceTest {
 
   @MockitoBean
   private OpenMeteoClient client;
+
+  @MockitoBean
+  private TranslateClient translateClient;
+
+  @MockitoBean
+  private PollyClient pollyClient;
+
+  @MockitoBean
+  private S3Client s3Client;
 
   @Autowired
   private FrostAlertService alertService;
@@ -46,6 +67,9 @@ class FrostAlertServiceTest {
 
   @Autowired
   private NotificationRepository notificationRepository;
+
+  @Autowired
+  private PreferencesRepository preferencesRepository;
 
   @Autowired
   private ScheduledTaskHolder scheduledTasks;
@@ -88,6 +112,50 @@ class FrostAlertServiceTest {
   }
 
   @Test
+  void alertIsTranslatedIntoTheUsersLanguage() {
+    when(client.fetch(anyDouble(), anyDouble(), anyInt(), anyInt())).thenReturn(forecast(1.0));
+    when(translateClient.translateText(any(TranslateTextRequest.class))).thenAnswer(call -> {
+      TranslateTextRequest request = call.getArgument(0);
+      return TranslateTextResponse.builder()
+          .translatedText(request.targetLanguageCode() + ":" + request.text())
+          .build();
+    });
+    User user = hindiSpeakingUser("hindi@example.test");
+    cropRepository.save(
+        new Crop(user, "potato", 33.0, 77.0, "Hindi field", LocalDate.now(clock).minusWeeks(3)));
+
+    alertService.runDailyCheck();
+
+    Notification notification =
+        notificationRepository.findByCropUserIdOrderByCreatedAtDesc(user.getId()).getFirst();
+    assertEquals("hi:Frost likely tonight for your potato. Lowest 1.0°C around 5 AM.",
+        notification.getMessage());
+    assertEquals("hi:" + Suggestion.REPEAT_IRRIGATION.getEnglish() + "\n"
+        + Suggestion.COVER_YOUNG_PLANTS.getEnglish(), notification.getSuggestion());
+    assertNull(notification.getAudioKey());
+    verifyNoInteractions(pollyClient, s3Client);
+  }
+
+  @Test
+  void failedTranslationKeepsTheEnglishAlert() {
+    when(client.fetch(anyDouble(), anyDouble(), anyInt(), anyInt())).thenReturn(forecast(1.0));
+    when(translateClient.translateText(any(TranslateTextRequest.class)))
+        .thenThrow(TranslateException.builder().message("throttled").build());
+    User user = hindiSpeakingUser("untranslated@example.test");
+    cropRepository.save(
+        new Crop(user, "potato", 34.0, 77.0, "English field", LocalDate.now(clock).minusWeeks(3)));
+
+    alertService.runDailyCheck();
+
+    Notification notification =
+        notificationRepository.findByCropUserIdOrderByCreatedAtDesc(user.getId()).getFirst();
+    assertEquals("Frost likely tonight for your potato. Lowest 1.0°C around 5 AM.",
+        notification.getMessage());
+    assertEquals(Suggestion.REPEAT_IRRIGATION.getEnglish() + "\n"
+        + Suggestion.COVER_YOUNG_PLANTS.getEnglish(), notification.getSuggestion());
+  }
+
+  @Test
   void dailyCheckIsScheduledOnTheConfiguredCron() {
     boolean scheduled = false;
     for (ScheduledTask task : scheduledTasks.getScheduledTasks()) {
@@ -98,6 +166,14 @@ class FrostAlertServiceTest {
       }
     }
     assertTrue(scheduled);
+  }
+
+  private User hindiSpeakingUser(String email) {
+    User user = userRepository.save(new User("Hindi Farmer", email, "hash"));
+    Preferences preferences = new Preferences(user);
+    preferences.setLanguage(Language.HI);
+    preferencesRepository.save(preferences);
+    return user;
   }
 
   private OpenMeteoResponse forecast(double coldest) {

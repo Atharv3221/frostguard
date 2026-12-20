@@ -26,7 +26,9 @@ The backend is a Spring Boot 4.2 (Java 21) REST API in `backend/`. All endpoints
 | PUT | `/api/preferences` | token | Set or update the user's language and location (not for the demo user) |
 | GET | `/api/notifications` | token | The user's frost alerts, newest first |
 | GET | `/api/notifications/unread-count` | token | Number of unread alerts |
+| GET | `/api/notifications/{id}/audio` | token | Short-lived link to an alert's voice clip |
 | PATCH | `/api/notifications/{id}/read` | token | Mark one alert as read |
+| POST | `/api/voice` | token | Short-lived link to any short text spoken aloud |
 | PATCH | `/api/notifications/read-all` | token | Mark all alerts as read |
 
 ## Authentication
@@ -365,7 +367,18 @@ Response `200 OK`, newest first:
 ```
 
 - `suggestion` holds one or more pieces of advice, separated by `\n`.
-- `audioKey` is reserved for a voice clip of the alert and is always `null` for now.
+- `message` and `suggestion` are in the language the user had saved when the alert was created (English if translation failed).
+- `audioKey` is set when the alert has a voice clip. It is `null` when the clip could not be made.
+
+### GET `/api/notifications/{id}/audio`
+
+Response `200 OK`: a presigned link to the MP3 clip, valid for 10 minutes.
+
+```json
+{ "url": "https://frostguard-audio.s3.ap-south-1.amazonaws.com/notifications/7.mp3?X-Amz-..." }
+```
+
+Errors: `404` if the notification doesn't exist, belongs to another user, or has no audio.
 
 ### GET `/api/notifications/unread-count`
 
@@ -384,6 +397,27 @@ Errors: `404` if the notification doesn't exist or belongs to another user.
 ### PATCH `/api/notifications/read-all`
 
 No request body. Response `204 No Content`.
+
+## Voice
+
+### POST `/api/voice`
+
+Speaks a short text with Amazon Polly. Any logged-in user can call it, including the demo account.
+
+```json
+{ "text": "Frost likely tonight. Irrigate the field in the evening.", "language": "HI" }
+```
+
+- `text`: required, not blank, at most 600 characters.
+- `language`: one of `EN`, `HI`.
+
+Response `200 OK`: a presigned link to the MP3, valid for 10 minutes. Clips are cached by language and text, so repeating a text does not call Polly again.
+
+```json
+{ "url": "https://frostguard-audio.s3.ap-south-1.amazonaws.com/voice/hi/3f2a...mp3?X-Amz-..." }
+```
+
+Errors: `400` invalid fields or an unknown `language`; `404` when audio is not configured on the server.
 
 ## Errors
 
@@ -434,7 +468,6 @@ This is not an endpoint, but it is where notifications come from. `@EnableSchedu
 
 - **Editing a crop:** crops can be added and deleted, but not updated in place. To fix a crop, delete it and add it again.
 - **Crop status:** the alert job doesn't write `status` (`SAFE` / `WATCH` / `FROST_RISK`) yet, so it is always `null`.
-- **Localized notifications & voice clips:** server alert text is currently generated in English and `audioKey` is reserved (`null`).
 
 ## Configuration
 
@@ -448,6 +481,8 @@ Configured via environment variables and defaults in `backend/src/main/resources
 | `JWT_TOKEN` | — (required, min 32 bytes) | HS256 secret used to sign JWTs |
 | `PORT` | `8080` | HTTP server port |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated allowed frontend origins |
+| `AWS_REGION` | `ap-south-1` | AWS region for Translate, Polly & S3 |
+| `AUDIO_BUCKET` | *(empty)* | Amazon S3 bucket for generated voice clips |
 | `openmeteo.base-url` | `https://api.open-meteo.com/v1/forecast` | Upstream Open-Meteo forecast endpoint |
 | `frostguard.alert.cron` | `0 30 14 * * *` | Daily frost check schedule (14:30) |
 | `frostguard.timezone` | `Asia/Kolkata` | Time zone for night windows and scheduling |

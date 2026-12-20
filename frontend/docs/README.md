@@ -1,81 +1,68 @@
-# FrostGuard Farmer Experience
+# FrostGuard farmer experience
 
-**[← Back to README](../../README.md)** · **[Live App](https://frostguard-web-8i5idd.amplify.app/)** · **[Frontend Guide](../README.md)** · **[API Reference](../../docs/API.md)**
+FrostGuard helps a farmer answer three questions before dark. How cold will my field get tonight? Which crops are vulnerable? What can I do now?
 
-FrostGuard helps a farmer answer three questions before dark: **How cold will my field get tonight?** · **Which crops are vulnerable?** · **What can I do now?**
+This is the Step 1 plan for a mobile-first web app. The HTML mockup guides the journeys, the Figma file guides the visual style, and the API reference defines the data contract. The district officer portal is outside this release.
 
-This document outlines the mobile-first farmer journeys, navigation, data rules, and review checklist. The district officer portal is outside this release.
-
----
-
-## Entry & Registration
+## Entry and registration
 
 | Screen | Farmer's next action |
 | --- | --- |
-| **Homepage** | Read the core promise beside the field photo and sample frost warning. Choose **Create free account**, **Try demo farm**, or **Log in** in the header. |
-| **Explore** | Preview how forecasts work, listen to a sample warning, read FAQs, and reach sign-up again. |
-| **Location** | Request GPS or search for a village. Confirm place and district before saving. Keep search available if GPS is denied. |
-| **Crops** | Browse or search the illustrated winter crop catalog, add missing crops by name, and set sowing dates. Multiple plantings and frost-sensitivity filtering are supported. |
-| **Account** | Enter name, email, and password. Preserve location and crops when navigating back. |
-| **Login** | Offer the demo farm with no credentials, alongside email/password login for registered accounts. |
+| Homepage | Read a short promise beside the field photo and an example frost warning. Choose **Create free account**, **Try demo farm**, or **Log in** in the header. |
+| Explore | See how forecasts work, listen to a sample warning, read FAQs and reach the sign-up button again. |
+| Location | Request GPS or search for a village. Confirm the place and district before saving. If GPS is denied, keep search available. |
+| Crops | Browse or search the illustrated winter crop catalog, enter a missing crop by name, and add its sowing date. Multiple plantings are supported. Farmers can edit dates and filter plantings by known frost sensitivity. |
+| Account | Enter a username, email and password. Preserve location and crops when moving back. Label practice registration clearly and discard passwords. |
+| Login | Offer the demo farm without credentials. Only present real account authentication as available when the API is connected. |
 
----
+## Signed-in navigation
 
-## Signed-In Navigation
-
-Uses five labelled tabs on mobile and a top navigation bar with avatar shortcuts and a two-column Home layout on desktop.
+Use five labelled tabs on mobile. On desktop, use a top navigation bar with avatar shortcuts and a two-column Home view. The following paths are proposed for React Router.
 
 | Destination | Path | Main tasks |
 | --- | --- | --- |
-| **Home** | `/home` | Check tonight's risk, listen to the warning, complete evening actions, and compare the next 3 nights. |
-| **Forecast** | `/forecast` | Explore temperature, wind, and cloud cover across 7 past nights, tonight, and 2 forecast nights. Wind and cloud cover are **nightly averages (6 pm to 8 am IST)**. |
-| **My crops** | `/crops` | Review farm location, add plantings, compare ages and sensitive weeks, and confirm removal of a specific planting. |
-| **Alerts** | `/alerts` | Browse newest first, check unread status, and open individual alerts at `/alerts/:id`. |
-| **Profile** | `/profile` | Change location, language, theme, notification permissions, and voice autoplay. Reset the demo farm or log out. |
+| Home | `/home` | Check tonight's risk, listen to the warning, complete actions and compare the next three nights. |
+| Forecast | `/forecast` | Explore temperature, wind and cloud cover across seven past and three forecast nights, including tonight. Wind and cloud measurements correspond to the coldest hour. |
+| My crops | `/crops` | Review farm location, add plantings, compare ages and sensitive weeks, and confirm removal of a specific planting. |
+| Alerts | `/alerts` | Browse newest first, see unread status and open a warning at `/alerts/:id`. |
+| Profile | `/profile` | Change location, language, theme, notification permissions and voice autoplay. Reset the demo farm or log out. |
 
-### On a Night With Frost Risk
+### A night with frost risk
 
-1. Lead with risk level, forecast low, affected crop, and **Listen** (showing expected coldest hour when available).
+1. Lead with the risk level, forecast low, affected crop and **Listen**. Show the expected coldest hour when available.
 2. Show up to two suggested actions. Checking an action on Home updates the same alert in Alerts, and vice versa.
-3. Show the 3-night outlook and crop status with vulnerable plantings first, linking to Forecast and My crops.
-4. Opening a warning marks it read and explains temperature, wind, cloud cover, and crop stage — keeping readable text visible during and after playback.
+3. Show the three-night outlook and crop status, with vulnerable plantings first. Link to Forecast and My crops.
+4. Opening the warning marks it read. Explain the temperature, wind, cloud cover and crop stage. Keep the text available during and after playback.
 
-On a low-risk night, show a compact status followed by crops while keeping the forecast accessible. **Never present missing weather as low risk.**
+On a low-risk night, show a compact status followed by the crops. Keep the forecast accessible. Never present missing weather as low risk.
 
----
-
-## Data & Permissions
+## Data and permissions
 
 | Situation | Expected behaviour |
 | --- | --- |
-| **Demo mode** | Authenticates with the read-only shared demo account; keeps sample crops and history strictly on this device, labels simulated warnings, and supports one-click reset. |
-| **Location confirmed** | Fetches Open-Meteo weather (via backend `/api/forecast`) for confirmed coordinates. Labels any sample fallback; never reuses another location's forecast. |
-| **Offline** | Shows cached screens and the last matching forecast with timestamp and stale-data warning. Provides a retry action if unavailable. |
-| **Alerts enabled** | Requests notification permission only after a user action. Supports same-device notifications for simulations; keeps in-app alerts usable if denied. |
-| **Voice** | Uses browser speech synthesis in the selected language, with fallback languages when available and a persistent readable transcript. |
-| **Scheduled backend check** | Runs daily at **14:30 IST** (`frostguard.alert.cron=0 30 14 * * *`, `Asia/Kolkata`) on the server to generate alerts for saved crops. |
+| Demo | Start with sample crops and history stored on this device. Label simulated warnings, add them to history and allow a reset. |
+| Location confirmed | Fetch Open-Meteo weather for the confirmed coordinates. Label any sample fallback. Never reuse another location's forecast. |
+| Offline | Show cached screens and the last matching forecast with its timestamp and a stale-data warning. If unavailable, show a retry action. |
+| Alerts enabled | Ask for permission after a user action. Offer same-device notifications for simulations. Keep in-app alerts usable if permission is denied. |
+| Voice | Use browser speech in the selected language. If unavailable, offer Hindi or English when installed. Keep a readable transcript even without speech support. |
+| Connected service | Switch to the documented API for accounts, saved crops, forecast, alert history, push delivery and voice clips. The scheduled check runs at 4:30 pm IST on the server. |
 
-### Location Lookup Note
+### Integration decision before live sign-up
 
-During sign-up, farmers choose a village before an account token exists. Local village presets (`Kheri, Karnal` and nearby areas) work offline, and other queries use Open-Meteo's public place search directly on the client. Once sign-up succeeds, confirmed coordinates and plantings are saved through the authenticated backend endpoints.
+The farmer chooses a village before creating an account. The current API protects `GET /places/search` with a token. Use public place search or sample villages for the preview. Confirm the live lookup approach before connecting registration. Keep the choices in the form until sign-up succeeds, then save the location and plantings through the authenticated endpoints.
 
----
+## Shared interface
 
-## Shared Interface Standards
+- Follow the device language on first use, defaulting to English. Keep English and हिंदी selectable on every screen. Display one language at a time.
+- Follow the device theme until the farmer chooses one. Remember overrides. Use sage `#E5EEDA` and forest `#101C13` backgrounds with readable text and labelled risk indicators.
+- Use DM Sans, Noto Sans for Indic scripts, and Phosphor icons with filled active states. Keep touch targets at least 44 pixels, visible keyboard focus and room for translated labels.
+- Use brief success toasts, inline errors and persistent frost warnings. Confirm before removing a planting or resetting the demo.
 
-- **Languages:** Default to device language (falling back to English). Keep **English** and **हिंदी** selectable on every screen, displaying one language at a time.
-- **Themes:** Follow system preference until overridden, persisting choices across sessions (`#E5EEDA` sage / `#101C13` forest palette).
-- **Typography & Icons:** `DM Sans`, `Bricolage Grotesque`, `Noto Sans Devanagari`, and Phosphor icons with filled active states.
-- **Accessibility:** Minimum `44px` touch targets, visible keyboard focus, labelled risk indicators, and room for expanded translated labels.
-- **Feedback:** Brief success toasts, inline validation errors, persistent frost warnings, and confirmation before deleting plantings or resetting demo data.
+## Review path
 
----
-
-## QA Review Path
-
-Test the installable PWA on phone, tablet, and desktop across light/dark themes, both languages, and keyboard navigation:
+Test the installable web app on phone, tablet and desktop in both themes and both languages. Repeat the core journeys with keyboard navigation.
 
 - Homepage → demo farm → simulate frost → open alert → listen → complete an action → verify Home → reset.
-- Registration → deny GPS → search and confirm a village → add two plantings → complete sign-up → remove one planting.
-- Change location → check forecast source → go offline → verify timestamp and stale warning → reconnect.
-- Switch language and theme → reopen the app → verify saved preferences → log out.
+- Registration → deny GPS → search and confirm a village → add two plantings → finish practice registration → remove one planting.
+- Change location → check the forecast source → go offline → verify the timestamp and warning → reconnect.
+- Switch language and theme → reopen the app → check saved preferences → log out.
