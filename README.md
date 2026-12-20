@@ -6,12 +6,13 @@
 
 [![Live App](https://img.shields.io/badge/Live%20App-AWS%20Amplify-31652E?style=for-the-badge&logo=awsamplify&logoColor=white)](https://frostguard-web-8i5idd.amplify.app/)
 [![AWS](https://img.shields.io/badge/AWS-ap--south--1-FF9900?style=for-the-badge&logo=amazonwebservices&logoColor=white)](#aws-services-used)
+[![DEV.to Post](https://img.shields.io/badge/Blog%20Post-DEV.to-0A0A0A?style=for-the-badge&logo=devdotto&logoColor=white)](https://dev.to/lidiya_26_01/how-we-built-frostguard-crop-aware-frost-alerts-for-farmers-using-react-spring-boot-aws-4elg)
 [![Frontend](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=101C13)](./frontend)
 [![Backend](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](./backend)
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](./backend/pom.xml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-E5EEDA?style=for-the-badge&labelColor=101C13)](./LICENSE)
 
-**[🌐 Open Live App](https://frostguard-web-8i5idd.amplify.app/)** · **[Audio & Voice](#audio--voice-alerts)** · **[API Reference](./docs/API.md)** · **[Frontend Guide](./frontend/README.md)** · **[UX Plan](./frontend/docs/README.md)** · **[Report Bug](https://github.com/Atharv3221/frostguard/issues)**
+**[🌐 Open Live App](https://frostguard-web-8i5idd.amplify.app/)** · **[📝 Blog Post](https://dev.to/lidiya_26_01/how-we-built-frostguard-crop-aware-frost-alerts-for-farmers-using-react-spring-boot-aws-4elg)** · **[Audio & Voice](#audio--voice-alerts)** · **[API Reference](./docs/API.md)** · **[Frontend Guide](./frontend/README.md)** · **[UX Plan](./frontend/docs/README.md)** · **[Report Bug](https://github.com/Atharv3221/frostguard/issues)**
 
 </div>
 
@@ -20,6 +21,8 @@
 ## Live Application
 
 👉 **Try FrostGuard live:** **[https://frostguard-web-8i5idd.amplify.app/](https://frostguard-web-8i5idd.amplify.app/)**
+
+📝 **Read the build story:** **[How we built FrostGuard: crop-aware frost alerts for farmers using React, Spring Boot & AWS](https://dev.to/lidiya_26_01/how-we-built-frostguard-crop-aware-frost-alerts-for-farmers-using-react-spring-boot-aws-4elg)** *(DEV.to)*
 
 No account is required to explore — select **Try demo farm** on the homepage to open a sample farm with live night-by-night frost evaluations, multilingual warnings, voice playback, and an evening action checklist.
 
@@ -360,7 +363,7 @@ npm run preview
 When hosting the frontend separately (e.g., AWS Amplify):
 - Set `VITE_API_URL` at build time to your backend origin.
 - Add the deployed frontend origin (such as `https://frostguard-web-8i5idd.amplify.app`) to the backend's `CORS_ALLOWED_ORIGINS`.
-- No SPA rewrite rule is needed: the app uses hash routes such as `/#/alerts/sample`. Old path links such as `/alerts/sample` redirect to their hash route when the host serves `index.html` for them.
+- Configure a SPA rewrite rule so direct navigation to routes like `/alerts/sample` serves `index.html`.
 - Serve over HTTPS so the service worker, PWA install prompt, and offline cache work properly.
 
 ---
@@ -441,6 +444,6 @@ This project is licensed under the **[MIT License](./LICENSE)** — © 2026 [Ath
 
 <div align="center">
 
-**[Live App](https://frostguard-web-8i5idd.amplify.app/)** · **[GitHub Repository](https://github.com/Atharv3221/frostguard)** · **[API Docs](./docs/API.md)**
+**[Live App](https://frostguard-web-8i5idd.amplify.app/)** · **[DEV.to Post](https://dev.to/lidiya_26_01/how-we-built-frostguard-crop-aware-frost-alerts-for-farmers-using-react-spring-boot-aws-4elg)** · **[GitHub Repository](https://github.com/Atharv3221/frostguard)** · **[API Docs](./docs/API.md)**
 
 </div>
