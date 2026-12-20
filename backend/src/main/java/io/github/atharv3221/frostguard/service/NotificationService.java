@@ -13,9 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
   private final NotificationRepository notificationRepository;
+  private final VoiceService voiceService;
 
-  public NotificationService(NotificationRepository notificationRepository) {
+  public NotificationService(NotificationRepository notificationRepository, VoiceService voiceService) {
     this.notificationRepository = notificationRepository;
+    this.voiceService = voiceService;
   }
 
   @Transactional(readOnly = true)
@@ -41,6 +43,20 @@ public class NotificationService {
         .orElseThrow(() -> new NotificationNotFoundException(id));
     notification.setRead(true);
     return NotificationResponse.from(notification);
+  }
+
+  /**
+   * Returns a short-lived link to the voice clip of one of the user's notifications.
+   *
+   * @throws NotificationNotFoundException if the notification does not exist, does not belong
+   *     to the user or has no audio
+   */
+  @Transactional(readOnly = true)
+  public String audioUrlFor(Long id, Long userId) {
+    String audioKey = notificationRepository.findByIdAndCropUserId(id, userId)
+        .map(Notification::getAudioKey)
+        .orElseThrow(() -> new NotificationNotFoundException(id));
+    return voiceService.presignedAudioUrl(audioKey);
   }
 
   @Transactional

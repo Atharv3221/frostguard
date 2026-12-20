@@ -35,6 +35,11 @@ public class NotificationController {
     return Map.of("count", notificationService.unreadCountFor(userIdOf(jwt)));
   }
 
+  @GetMapping("/{id}/audio")
+  public Map<String, String> audio(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+    return Map.of("url", notificationService.audioUrlFor(id, userIdOf(jwt)));
+  }
+
   @PatchMapping("/{id}/read")
   public NotificationResponse markRead(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
     return notificationService.markRead(id, userIdOf(jwt));
