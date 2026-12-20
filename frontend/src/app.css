@@ -700,7 +700,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     gap: 22px;
-    align-items: start;
+    align-items: stretch;
     grid-auto-rows: min-content;
   }
   .panel {
@@ -721,10 +721,24 @@
     color: var(--muted);
   }
   .side {
+    display: contents;
+  }
+  .dash-grid > .conditions {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .side .outlook {
     grid-column: 2;
-    grid-row: 1/5;
-    display: grid;
-    gap: 22px;
+    grid-row: 1;
+  }
+  .dash-grid > .tasks,
+  .dash-grid > .area-note,
+  .dash-grid > .text-link,
+  .side .plantings {
+    grid-column: 1 / -1;
+  }
+  .dash-grid > .text-link {
+    justify-self: start;
   }
   .conditions {
     padding: 0;
@@ -809,11 +823,20 @@
   .advisory p {
     margin-bottom: 16px;
   }
+  .plantings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 12px;
+  }
   .plantings article,
   .tasks label {
     padding-block: 16px;
   }
-  .plantings article + article,
+  .plantings article {
+    padding: 14px 16px;
+    border: 1px solid var(--divider);
+    border-radius: 14px;
+  }
   .tasks label + label {
     border-top: 1px solid var(--divider);
   }
