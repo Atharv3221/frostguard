@@ -15,6 +15,7 @@ import {
   ListIcon,
   XIcon,
   SignOutIcon,
+  CheckIcon,
   InfoIcon,
 } from '@phosphor-icons/react'
 import { FarmProvider, languages, useFarm } from './context'
@@ -43,10 +44,102 @@ export function Brand() {
   )
 }
 
+function PickerMenu({ label, value, options, onChange, trigger, className = '', title }) {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef(null)
+  const triggerRef = useRef(null)
+  const menuRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    const handleOutside = (e) => {
+      if (!wrapRef.current?.contains(e.target)) setOpen(false)
+    }
+    const handleKey = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [open])
+
+  function onMenuKeyDown(e) {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+    const items = [...(menuRef.current?.querySelectorAll('[role="option"]') || [])]
+    if (!items.length) return
+    e.preventDefault()
+    const current = items.indexOf(document.activeElement)
+    const next =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+          ? items.length - 1
+          : e.key === 'ArrowDown'
+            ? (current + 1) % items.length
+            : (current - 1 + items.length) % items.length
+    items[next]?.focus()
+  }
+
+  return (
+    <div className="picker-wrap" ref={wrapRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`picker ${className}`.trim()}
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title={title}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {trigger}
+      </button>
+      {open && (
+        <div
+          ref={menuRef}
+          className="picker-menu"
+          role="listbox"
+          aria-label={label}
+          onKeyDown={onMenuKeyDown}
+        >
+          {options.map(({ value: key, label: text, icon: OptionIcon }) => {
+            const selected = key === value
+            return (
+              <button
+                key={key}
+                type="button"
+                role="option"
+                data-value={key}
+                aria-selected={selected}
+                onClick={() => {
+                  onChange(key)
+                  setOpen(false)
+                  triggerRef.current?.focus()
+                }}
+              >
+                {OptionIcon && <OptionIcon aria-hidden />}
+                <span>{text}</span>
+                {selected && <CheckIcon className="picker-check" weight="bold" aria-hidden />}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Preferences() {
   const { t, lang, changeLanguage } = useFarm()
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || 'system')
-  const Icon = { system: MonitorIcon, light: SunIcon, dark: MoonIcon }[theme]
+  const themeIcons = { system: MonitorIcon, light: SunIcon, dark: MoonIcon }
+  const Icon = themeIcons[theme]
   function choose(value) {
     if (value === 'system') delete document.documentElement.dataset.theme
     else document.documentElement.dataset.theme = value
@@ -59,28 +152,32 @@ function Preferences() {
   }
   return (
     <>
-      <label className="picker">
-        <GlobeIcon />
-        <span>{languages[lang]}</span>
-        <CaretDownIcon />
-        <select aria-label={t.language} value={lang} onChange={(e) => changeLanguage(e.target.value)}>
-          {Object.entries(languages).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="picker theme" title={t.theme}>
-        <Icon />
-        <select aria-label={t.theme} value={theme} onChange={(e) => choose(e.target.value)}>
-          {['system', 'light', 'dark'].map((key) => (
-            <option key={key} value={key}>
-              {t[key]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <PickerMenu
+        label={t.language}
+        value={lang}
+        onChange={changeLanguage}
+        options={Object.entries(languages).map(([key, label]) => ({ value: key, label }))}
+        trigger={
+          <>
+            <GlobeIcon aria-hidden />
+            <span>{languages[lang]}</span>
+            <CaretDownIcon aria-hidden />
+          </>
+        }
+      />
+      <PickerMenu
+        className="theme"
+        label={t.theme}
+        title={t.theme}
+        value={theme}
+        onChange={choose}
+        options={['system', 'light', 'dark'].map((key) => ({
+          value: key,
+          label: t[key],
+          icon: themeIcons[key],
+        }))}
+        trigger={<Icon aria-hidden />}
+      />
     </>
   )
 }

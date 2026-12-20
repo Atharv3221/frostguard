@@ -103,29 +103,89 @@
     position: relative;
     border-radius: 25px;
   }
+  .picker-wrap {
+    position: relative;
+  }
   .picker {
     gap: 7px;
+    padding-inline: 10px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .picker:hover,
+  .picker[aria-expanded='true'] {
+    background: var(--page);
   }
   .picker span {
     font-size: 16px;
     font-weight: 600;
   }
-  .picker select {
-    cursor: pointer;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    opacity: 0;
-  }
-  .picker:focus-within {
+  .picker:focus-visible {
     outline: 3px solid var(--action);
     outline-offset: 3px;
   }
   .picker span + svg {
     width: 14px;
+    transition: transform 0.15s ease;
+  }
+  .picker[aria-expanded='true'] span + svg {
+    transform: rotate(180deg);
+  }
+  .picker-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 40;
+    min-width: 184px;
+    padding: 6px;
+    display: grid;
+    gap: 2px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--divider);
+    border-radius: 16px;
+    box-shadow: 0 14px 36px #091b1228;
+  }
+  .picker-menu button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 11px;
+    font-size: 15px;
+    font-weight: 560;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .picker-menu button:hover,
+  .picker-menu button:focus-visible {
+    background: var(--page);
+    outline: none;
+  }
+  .picker-menu button[aria-selected='true'] {
+    background: var(--selected);
+    color: var(--action);
+    font-weight: 700;
+  }
+  .picker-menu svg {
+    font-size: 19px;
+  }
+  .picker-check {
+    margin-left: auto;
+    font-size: 16px;
   }
   .theme {
     background: var(--page);
+    padding-inline: 0;
+  }
+  .theme:hover,
+  .theme[aria-expanded='true'] {
+    background: var(--selected);
+    color: var(--action);
   }
   .hamburger {
     display: none;
@@ -1077,10 +1137,10 @@
     .login-link {
       display: none;
     }
-    .tools .picker > svg:first-child {
+    .tools .picker-wrap .picker > svg:first-child {
       display: none;
     }
-    .tools .theme > svg:first-child {
+    .tools .picker-wrap .theme > svg:first-child {
       display: block;
     }
     .picker {
