@@ -216,9 +216,9 @@ export default function MyCrops({ list }) {
                 <strong>
                   {t.days} · {days}
                 </strong>
-                <span className={sensitive ? 'sensitive' : ''}>
-                  {t[sensitive === null ? 'unknownStage' : sensitive ? 'sensitive' : 'outside']}
-                </span>
+                {sensitive !== null && (
+                  <span className={sensitive ? 'sensitive' : ''}>{t[sensitive ? 'sensitive' : 'outside']}</span>
+                )}
               </div>
               {window && (
                 <>

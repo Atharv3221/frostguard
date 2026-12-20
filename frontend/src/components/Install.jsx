@@ -33,12 +33,12 @@ export default function Install() {
     }
   }
   return (
-    <footer className="wrap py-5 pb-24">
+    <div className="wrap py-5">
       <button className="text-link" onClick={install}>
         <DownloadSimpleIcon size={20} aria-hidden />
         {t.install}
       </button>
       {detail && <p role="status">{t.installHelp}</p>}
-    </footer>
+    </div>
   )
 }

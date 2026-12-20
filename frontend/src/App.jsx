@@ -15,13 +15,16 @@ import {
   ListIcon,
   XIcon,
   SignOutIcon,
+  InfoIcon,
 } from '@phosphor-icons/react'
 import { FarmProvider, languages, useFarm } from './context'
 import Landing from './pages/Landing'
 import { Signup, Login } from './pages/Access'
 import Dashboard from './pages/Dashboard'
 import DesignSystem from './pages/DesignSystem'
+import About from './pages/About'
 import Install from './components/Install'
+import Footer from './components/Footer'
 
 const tabs = [
   ['home', HouseIcon],
@@ -131,7 +134,12 @@ function Header({ inside }) {
             ))}
           </nav>
         ) : (
-          pathname === '/' && <nav className="site-nav">{links}</nav>
+          pathname === '/' && (
+            <nav className="site-nav">
+              {links}
+              <Link to="/about">{t.about}</Link>
+            </nav>
+          )
         )}
         <div className="tools">
           <Preferences />
@@ -175,6 +183,10 @@ function Header({ inside }) {
                   <PlantIcon />
                   {t.crops}
                 </Link>
+                <Link to="/about">
+                  <InfoIcon />
+                  {t.about}
+                </Link>
                 <button onClick={logout}>
                   <SignOutIcon />
                   {t.logout}
@@ -184,6 +196,7 @@ function Header({ inside }) {
               <>
                 {pathname === '/' && links}
                 {farm && <Link to="/home">{t.home}</Link>}
+                <Link to="/about">{t.about}</Link>
                 <Link to="/login">{t.login}</Link>
                 <Link to="/signup">{t.signup}</Link>
               </>
@@ -196,13 +209,18 @@ function Header({ inside }) {
 }
 
 function Shell() {
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
   const { farm, t, status } = useFarm()
   const section = pathname.split('/')[1]
   const inside = tabs.some(([k]) => k === section)
   useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [pathname])
+    const target = hash && document.getElementById(hash.slice(1))
+    if (target) {
+      target.scrollIntoView()
+    } else {
+      window.scrollTo(0, 0)
+    }
+  }, [pathname, hash])
   if (inside && !farm && status === 'loading') {
     return (
       <main className="wrap section">
@@ -222,6 +240,7 @@ function Shell() {
           <Route path="/" element={<Landing />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/about" element={<About />} />
           {tabs.map(([k]) => (
             <Route key={k} path={'/' + k} element={<Dashboard key={k} section={k} />} />
           ))}
@@ -239,6 +258,7 @@ function Shell() {
         </Routes>
       </div>
       <Install />
+      <Footer inside={inside} />
     </>
   )
 }

@@ -12,7 +12,7 @@ import {
   ArrowRightIcon,
 } from '@phosphor-icons/react'
 import { useFarm } from '../context'
-import { dateKey, findPlaces, cropName } from '../farm'
+import { dateKey, findPlaces, cropName, placeName } from '../farm'
 import { matchCrop } from '../cropCatalog'
 import { Button, Field } from '../components/Controls'
 import CropPicker from '../components/CropPicker'
@@ -92,10 +92,16 @@ export function LocationStep({ place, choose, next }) {
     }
     if (!navigator.geolocation) return fail()
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (signal.aborted) return
+      async ({ coords }) => {
+        if (signal.aborted) {
+          return
+        }
         const { latitude: lat, longitude: lon } = coords
-        choose({ lat, lon, name: lat.toFixed(4) + ', ' + lon.toFixed(4) })
+        const name = await placeName(lat, lon, lang, signal)
+        if (signal.aborted) {
+          return
+        }
+        choose({ lat, lon, name })
         setPending('')
       },
       fail,

@@ -70,9 +70,9 @@ function Plantings({ list }) {
               {t.days} · {days}
             </small>
           </div>
-          <span className={sensitive ? 'sensitive' : ''}>
-            {t[sensitive === null ? 'unknownStage' : sensitive ? 'sensitive' : 'outside']}
-          </span>
+          {sensitive !== null && (
+            <span className={sensitive ? 'sensitive' : ''}>{t[sensitive ? 'sensitive' : 'outside']}</span>
+          )}
         </article>
       ))}
     </section>
@@ -129,9 +129,7 @@ function FarmHome({ list }) {
       {alert && (
         <>
           {alert.areaOnly ? (
-            <p className="panel">
-              {t.unknownStage} {t.areaNote}
-            </p>
+            <p className="panel">{t.areaNote}</p>
           ) : (
             <Tasks alert={alert} />
           )}
